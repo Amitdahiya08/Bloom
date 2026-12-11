@@ -1,0 +1,25 @@
+questions:
+  - q: What does Django's TestCase do with the database during your tests?
+    options:
+      - It uses your real db.sqlite3, so be careful
+      - It uses a separate test database and rolls back each test's changes afterwards
+      - It deletes your real data after the tests finish
+      - Tests cannot use the database at all
+    answer: 1
+    why: Tests run on a separate, freshly migrated test database, and each test is wrapped in a transaction that is rolled back, so tests never touch real data or each other.
+  - q: In arrange, act, assert, which line is the "act"?
+    options:
+      - board = Board.objects.create(owner=self.meera, name="Secret")
+      - self.client.force_login(self.riya)
+      - response = self.client.get(f"/pins/boards/{board.pk}/")
+      - self.assertEqual(response.status_code, 404)
+    answer: 2
+    why: Creating data and logging in are arranging. The single request is the action under test. The check on the response is the assert.
+  - q: You wrote a new test and it passed on the first run. What is the best next step?
+    options:
+      - Nothing, a passing test is done
+      - Break the code it guards on purpose, watch the test fail, then restore the code
+      - Delete it, tests that pass are not useful
+      - Add more asserts until it fails
+    answer: 1
+    why: A test that can never fail proves nothing. Seeing it fail once when the code is broken shows it really guards that behaviour.

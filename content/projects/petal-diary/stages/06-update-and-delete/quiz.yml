@@ -1,0 +1,25 @@
+questions:
+  - q: Why is a plain link like <a href="/diary/3/delete/"> that deletes on GET a bad idea?
+    options:
+      - Links are slower than buttons
+      - Browsers, link previews and crawlers can open links on their own, which would delete data without anyone choosing to
+      - Django cannot read the id from a link
+      - Links cannot use the {% url %} tag
+    answer: 1
+    why: GET must be safe. Many tools fetch links automatically, so anything that changes data must need a POST from a form.
+  - q: In the edit view, what does EntryForm(request.POST, instance=entry) followed by form.save() do?
+    options:
+      - Updates the existing entry with the posted data
+      - Creates a new entry with the posted data
+      - Deletes the entry and creates a new one
+      - Only checks the data, it never saves
+    answer: 0
+    why: With instance=, a ModelForm is bound to that row, so save() updates it instead of inserting a new one.
+  - q: Your delete view has @require_POST. What happens when someone opens its URL in the browser?
+    options:
+      - The entry is deleted
+      - Django answers 404
+      - Django answers 405 Method Not Allowed and nothing is deleted
+      - The browser asks for a password
+    answer: 2
+    why: Opening a URL is a GET. require_POST rejects every other method with 405 before your view code runs.

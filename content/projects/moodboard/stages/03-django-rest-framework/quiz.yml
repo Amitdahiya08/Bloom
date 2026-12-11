@@ -1,0 +1,33 @@
+questions:
+  - q: Which Boba Bar code does a DRF serializer replace?
+    options:
+      - The URL patterns in urls.py
+      - The functions that turned a drink into a dict and checked the incoming fields
+      - The database migrations
+      - The csrf_exempt decorator
+    answer: 1
+    why: A serializer converts objects to JSON-ready data and validates incoming data, exactly what drink_to_dict and drink_errors did by hand.
+  - q: In a ModelViewSet, where do you make sure a user only gets her own boards?
+    options:
+      - In get_queryset, by filtering on self.request.user
+      - In the serializer's Meta.fields
+      - In the router
+      - In the template
+    answer: 0
+    why: Every action (list, retrieve, update, destroy) loads rows through get_queryset, so filtering there protects all of them, and other people's boards become 404.
+  - q: 'A client sends {"name": "Cozy", "owner": "meera"} while logged in as riya. With owner as a ReadOnlyField and serializer.save(owner=self.request.user) in perform_create, who owns the new board?'
+    options:
+      - meera
+      - riya
+      - Nobody, the request fails with 400
+      - Whoever has the lower user id
+    answer: 1
+    why: Read-only fields are ignored on input, and perform_create sets the owner from the authenticated user.
+  - q: What is the difference between PUT and PATCH?
+    options:
+      - PUT creates, PATCH deletes
+      - PUT sends the whole object to replace it, PATCH sends only the fields to change
+      - They are the same, PATCH is just newer
+      - PATCH works only on lists
+    answer: 1
+    why: PUT replaces the resource with what you send, so required fields must all be there. PATCH is a partial update.

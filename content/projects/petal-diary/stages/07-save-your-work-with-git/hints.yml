@@ -1,0 +1,19 @@
+nudge: Which command tells you, at any moment, what Git sees in your folder and what it expects you to do next?
+approach: >-
+  Install Git if git --version fails, then set your name and email once with git config --global. In
+  your studio folder run git init, check git status (no .venv, no db.sqlite3), then git add . and
+  git commit -m with a clear message. Make one small change, look at it with git diff, and repeat add
+  and commit. git log --oneline should show two commits.
+almost: |
+  git config --global user.name "___"
+  git config --global user.email "___"
+  cd ~/bloom-studio
+  git ___
+  git status
+  git add ___
+  git commit -m "___"
+  # change a file, then:
+  git ___
+  git add .
+  git commit -m "___"
+  git log --___

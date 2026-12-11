@@ -1,0 +1,22 @@
+nudge: Look at the lesson's Recipe model. Which of its fields could become your title, body and created_at, and which file decides what the admin shows?
+approach: >-
+  In diary/models.py, inside class Entry(models.Model), add title as a CharField(max_length=100), body as
+  a TextField, mood as a CharField with choices=Mood.choices, and created_at as a DateTimeField with
+  auto_now_add=True. Add __str__ returning self.title. Run makemigrations, then migrate. In
+  diary/admin.py, import Entry and call admin.site.register(Entry).
+almost: |
+  # diary/models.py (inside class Entry, below class Mood)
+  title = models.___(max_length=100)
+  body = models.___()
+  mood = models.CharField(max_length=20, choices=___, default=Mood.CALM)
+  created_at = models.DateTimeField(___=True)
+
+  def __str__(self) -> str:
+      return ___
+
+  # diary/admin.py
+  from django.contrib import admin
+
+  from diary.models import ___
+
+  admin.site.___(Entry)

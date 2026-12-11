@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}All my clothes{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:home' %}">&larr; My closet</a></p>
+  <h1>All my clothes</h1>
+
+  <form method="get" class="card">
+    <label>Search <input type="text" name="q" value="{{ query }}" placeholder="dress, tops..."></label>
+    <label>Color <input type="text" name="color" value="{{ color }}" placeholder="pink"></label>
+    <button type="submit">Find</button>
+    <a href="{% url 'closet:item_list' %}">Clear</a>
+  </form>
+
+  <ul class="cards">
+    {% for item in items %}
+      <li>{{ item.name }} <small>· {{ item.color }} · {{ item.category.name }}</small></li>
+    {% empty %}
+      <li>No items match.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

@@ -1,0 +1,33 @@
+questions:
+  - q: You are asked to design a booking system for a cinema. What is the best first step?
+    options:
+      - Write the Django views for the booking page
+      - List what it must do, then the entities, their relationships and the rules that must always hold
+      - Choose between Postgres and MySQL
+      - Add caching so it is fast from day one
+    answer: 1
+    why: Requirements, entities and rules are the skeleton everything else hangs off. Code, databases and caching are decisions you make on top of it.
+  - q: Why put "a slot ends after it starts" in a CheckConstraint instead of only checking it in your view?
+    options:
+      - Constraints make queries faster
+      - The database enforces it for every write, from every view, admin form and script, not just the one you remembered to check
+      - Views cannot compare dates
+      - Django requires every rule to be a constraint
+    answer: 1
+    why: A Python check protects one code path. A database constraint protects every path, including ones written next year by someone else.
+  - q: In an ER diagram, what does SHOW ||--o{ BOOKING mean?
+    options:
+      - One show has zero or many bookings
+      - Every booking has many shows
+      - A show and a booking are the same table
+      - A show must have exactly one booking
+    answer: 0
+    why: "|| is \"exactly one\" on the show side and o{ is \"zero or many\" on the booking side: one show, many bookings, which is a ForeignKey from Booking to Show."
+  - q: Why does Booking use on_delete=PROTECT for its slot, rather than CASCADE?
+    options:
+      - PROTECT is faster
+      - So deleting a slot that has bookings is refused, instead of silently deleting customers' bookings with it
+      - CASCADE does not work with DateTimeFields
+      - PROTECT lets two bookings share a slot
+    answer: 1
+    why: CASCADE would wipe the bookings along with the slot. PROTECT raises an error, so someone has to deal with the customers first.

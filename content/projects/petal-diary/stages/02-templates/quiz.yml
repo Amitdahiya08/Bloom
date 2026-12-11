@@ -1,0 +1,25 @@
+questions:
+  - q: 'Your view calls render(request, "diary/home.html", {"moods": moods}). How does the template show the moods?'
+    options:
+      - "{% for mood in moods %}{{ mood }}{% endfor %}"
+      - "for mood in moods: print(mood)"
+      - "{{ for mood in moods }}"
+      - It cannot; templates only show text written inside them
+    answer: 0
+    why: Tags in {% %} do things like loops, and {{ }} prints a value. The keys of the context dict become the names the template can use.
+  - q: Why do Django templates live in diary/templates/diary/home.html instead of diary/templates/home.html?
+    options:
+      - Django crashes without the second folder
+      - So two apps that both have home.html do not clash; you ask for "diary/home.html"
+      - The second folder makes pages load faster
+      - It is where the CSS goes
+    answer: 1
+    why: Django searches every app's templates folder together, so the extra app-named folder works like a surname and keeps names unique.
+  - q: You change the top bar in base.html. What happens to the pages that use {% extends "base.html" %}?
+    options:
+      - Nothing, each page keeps its own copy
+      - Only the first page changes
+      - Every one of them shows the new top bar
+      - You must restart your computer first
+    answer: 2
+    why: Template inheritance means the pages fill blocks inside base.html, so a change to base.html shows up everywhere at once.

@@ -1,0 +1,26 @@
+nudge: Your view still returns HttpResponse("..."). Which Django shortcut takes a template name and a context dictionary instead?
+approach: >-
+  Create diary/templates/diary/home.html that extends base.html and fills the content block. In
+  diary/views.py, build a dict with "today" (timezone.localdate()) and "moods" (a list of at least
+  three strings), and return render(request, "diary/home.html", context). In the template, print the
+  date with {{ today }}, loop over moods with {% for %}, and use {% if moods %} ... {% else %} No moods
+  yet. {% endif %} for the empty case. Keep the words Petal Diary in an h1.
+almost: |
+  # diary/views.py
+  MOODS = ["Happy", "Calm", "___"]
+
+
+  def home(request: HttpRequest) -> HttpResponse:
+      context = {"today": ___, "moods": ___}
+      return render(request, "___", context)
+
+  {# diary/templates/diary/home.html #}
+  {% extends "___" %}
+  {% block content %}
+    <h1>Petal Diary</h1>
+    {% if moods %}
+      <ul class="cards">{% for ___ in ___ %}<li>{{ ___ }}</li>{% endfor %}</ul>
+    {% else %}
+      <p>No moods yet.</p>
+    {% endif %}
+  {% endblock %}

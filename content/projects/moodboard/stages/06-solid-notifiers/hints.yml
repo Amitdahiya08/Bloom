@@ -1,0 +1,38 @@
+nudge: What is the one thing share_board needs from a notifier? If share_board only knows that one method, who decides whether it is email or in-app?
+approach: >-
+  Add the Notification model and migrate. In pins/notifications.py write Notifier(ABC) with an @abstractmethod
+  notify(self, user, message), then InAppNotifier (creates a Notification) and EmailNotifier (send_mail to
+  user.email). In pins/services.py, share_board(board, recipient, notifier) builds a message with the board's name
+  and calls notifier.notify. On BoardViewSet add notifier = InAppNotifier() and a share action
+  (@action(detail=True, methods=["post"])) that loads the board with self.get_object(), validates {"to": username}
+  with a small serializer, calls share_board with self.notifier and returns {"shared_with": username}. In
+  pins/tests.py write a FakeNotifier(Notifier) that stores calls in a list and a test that uses it.
+almost: |
+  # pins/notifications.py
+  class Notifier(ABC):
+      @___
+      def notify(self, user, message: str) -> None: ...
+
+
+  class InAppNotifier(___):
+      def notify(self, user, message: str) -> None:
+          Notification.objects.create(user=___, message=___)
+
+
+  # pins/services.py
+  def share_board(*, board, recipient, notifier: Notifier) -> None:
+      message = f'{board.owner.username} shared the board "{___}" with you.'
+      ___.notify(recipient, message)
+
+
+  # pins/api.py, inside BoardViewSet
+  notifier: Notifier = ___()
+
+  @action(detail=True, methods=["post"], serializer_class=ShareSerializer)
+  def share(self, request, pk=None):
+      board = self.___()
+      serializer = self.get_serializer(data=request.data)
+      serializer.is_valid(raise_exception=True)
+      recipient = serializer.validated_data["to"]
+      share_board(board=board, recipient=recipient, notifier=___)
+      return Response({"shared_with": recipient.username})

@@ -1,0 +1,35 @@
+nudge: What are the first and the last moment of "14 March" in the salon's time zone, as aware datetimes?
+approach: >-
+  Include salon.urls under api/salon/ in studio/urls.py. Write ModelSerializers for Service and
+  Stylist and ReadOnlyModelViewSets registered on a DefaultRouter (basenames "service" and
+  "stylist"). In services.py, day_bounds(day) builds the start with datetime.combine(day, time.min,
+  tzinfo=timezone.get_current_timezone()) and adds one day for the end; available_slots filters the
+  stylist's slots with starts_at__gte and starts_at__lt, excludes bookings__status__in held and
+  confirmed, and orders by starts_at. An APIView validates query_params with a small Serializer
+  (PrimaryKeyRelatedField + DateField), answers 400 on errors, and serializes the slots.
+almost: |
+  # salon/services.py
+  def day_bounds(day: date) -> tuple[datetime, datetime]:
+      start = datetime.combine(day, time.min, tzinfo=timezone.___())
+      return start, start + timedelta(days=___)
+
+
+  def available_slots(stylist: Stylist, day: date) -> QuerySet[Slot]:
+      start, end = day_bounds(day)
+      return (
+          Slot.objects.filter(stylist=stylist, starts_at__gte=___, starts_at__lt=___)
+          .exclude(bookings__status__in=["___", "___"])
+          .order_by("___")
+      )
+
+
+  # salon/views.py
+  class AvailableSlotsView(APIView):
+      permission_classes = [AllowAny]
+
+      def get(self, request):
+          query = AvailabilityQuerySerializer(data=request.___)
+          if not query.is_valid():
+              return Response({"error": "...", "details": query.errors}, status=___)
+          slots = services.available_slots(query.validated_data["stylist"], query.validated_data["date"])
+          return Response(SlotSerializer(slots, many=___).data)

@@ -1,0 +1,33 @@
+questions:
+  - q: With lazy expiry, how does a 10-minute hold stop counting?
+    options:
+      - A timer deletes the row after exactly 10 minutes
+      - Every query that asks whether the slot is taken compares expires_at with now, so the hold simply stops matching
+      - The customer's browser tells the server
+      - It never stops counting until an admin removes it
+    answer: 1
+    why: Lazy expiry needs no moving parts. The rule "counts only while now < expires_at" is part of every availability check.
+  - q: Why does book_slot mark the slot's stale holds as expired before inserting a new hold?
+    options:
+      - To send an email to the old customer
+      - Because the partial unique constraint counts rows whose status is held, and an old timed-out hold still says held
+      - To make the query faster
+      - Because Django cannot compare datetimes
+    answer: 1
+    why: The constraint looks at status, not at time. Changing the stale row to expired, inside the same transaction, lets the new hold in.
+  - q: Why does book_slot take a clock parameter instead of calling timezone.now() itself?
+    options:
+      - timezone.now() is slow
+      - So tests can pass a clock set to any moment and move it forward instantly, making time-based rules testable and repeatable
+      - Django forbids timezone.now() in services
+      - So the server can run in a different time zone
+    answer: 1
+    why: That is dependency injection. The real app passes the system clock; a test passes its own, and "10 minutes later" takes no time.
+  - q: A class FixedClock has a now() method but does not inherit from the Clock Protocol. Can it be used where a Clock is expected?
+    options:
+      - No, it must inherit from Clock
+      - Yes, a Protocol only describes the methods; any object that has them fits
+      - Only if it is decorated with @dataclass
+      - Only in tests
+    answer: 1
+    why: Protocols describe a shape ("has now()"), which is perfect for small fakes in tests. ABCs, by contrast, need inheritance.

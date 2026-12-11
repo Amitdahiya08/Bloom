@@ -1,0 +1,35 @@
+questions:
+  - q: With USE_TZ = True and TIME_ZONE = "Asia/Kolkata", how does Django store a slot at 10:00 salon time?
+    options:
+      - As "10:00" with no time zone
+      - As the same moment in UTC (04:30), and it converts back to salon time when showing it
+      - As "10:00+05:30" text
+      - In whatever time zone the customer's phone uses
+    answer: 1
+    why: The database holds UTC. Django converts to the current time zone (TIME_ZONE) at the edges, when it shows or serializes the value.
+  - q: Why can filtering "slots on 15 March" by the UTC date give the wrong answer for the salon?
+    options:
+      - UTC does not have dates
+      - A slot at 00:30 on 15 March in Kolkata is still 14 March in UTC, so it lands on the wrong day
+      - SQLite cannot compare dates
+      - It cannot, the UTC date is always the same as the salon's
+    answer: 1
+    why: Kolkata is 5:30 ahead of UTC, so the first five and a half hours of a salon day are the previous day in UTC. Build the day's boundaries in the salon's time zone.
+  - q: Which is the efficient way to list a day's free slots?
+    options:
+      - Load all slots, then check slot.bookings for each one in a loop
+      - One queryset that excludes slots with active bookings, so the database answers in a single query
+      - Cache every slot forever
+      - Load all bookings into a Python set first, then all slots
+    answer: 1
+    why: The loop is the N+1 problem. exclude() across the relation becomes one SQL query with a subquery, however many slots there are.
+  - q: What is a naive datetime?
+    options:
+      - A datetime in UTC
+      - A datetime with no time zone attached, so it does not name one exact moment
+      - A datetime before the year 2000
+      - A date without a time
+    answer: 1
+    why: >-
+      "10:00" alone could be any of many different moments around the world. Aware datetimes carry
+      their time zone, so they name exactly one.

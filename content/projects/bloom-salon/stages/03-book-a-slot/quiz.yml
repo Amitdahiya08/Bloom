@@ -1,0 +1,33 @@
+questions:
+  - q: Your booking code checks "is the slot free?" and then inserts, all inside transaction.atomic(). Can two requests still double-book?
+    options:
+      - No, atomic() makes requests run one after another
+      - Yes, both can pass the check before either inserts; atomic() only makes each block all-or-nothing
+      - No, Django locks every table during atomic()
+      - Only if the server has more than one CPU
+    answer: 1
+    why: atomic() groups statements into one transaction, but it does not stop two transactions from reading "free" at the same time. A constraint (or a lock) is what stops the second write.
+  - q: Why a partial UniqueConstraint (with condition=) instead of unique=True on Booking.slot?
+    options:
+      - unique=True is slower
+      - A slot can have old cancelled or expired bookings; only active (held or confirmed) ones must be unique
+      - unique=True does not work on ForeignKeys
+      - Partial constraints do not need a migration
+    answer: 1
+    why: unique=True would forbid ever re-booking a slot after a cancellation. The condition limits the rule to the rows that matter.
+  - q: Which status code fits "this slot was just taken by someone else"?
+    options:
+      - 400 Bad Request
+      - 404 Not Found
+      - 409 Conflict
+      - 500 Internal Server Error
+    answer: 2
+    why: The request itself was fine (not 400) and the slot exists (not 404); it conflicts with the current state of the data, which is what 409 means. A 500 would mean your code crashed.
+  - q: On Postgres, what does select_for_update() do inside transaction.atomic()?
+    options:
+      - Makes the query faster
+      - Locks the selected rows until the transaction ends, so another transaction asking for the same lock waits
+      - Updates the rows automatically
+      - Prevents anyone from reading the table
+    answer: 1
+    why: It is a row lock (pessimistic locking). Other transactions that also select_for_update the same rows queue behind you, then see your committed changes.

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ outfit.name }}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:outfit_list' %}">&larr; My outfits</a></p>
+  <h1>{{ outfit.name }}</h1>
+  <ul class="cards">
+    {% for item in outfit.items.all %}
+      <li>
+        {{ item.name }} <small>· {{ item.color }} · {{ item.category.name }}</small>
+        <br><small>In {{ item.outfits.count }} outfit{{ item.outfits.count|pluralize }}</small>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

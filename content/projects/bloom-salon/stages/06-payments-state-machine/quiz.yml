@@ -1,0 +1,33 @@
+questions:
+  - q: Your call to the payment provider times out. What should the payment's status be?
+    options:
+      - failed, so the customer can pay again
+      - paid, so the customer is not annoyed
+      - pending (unknown), until a later check with the provider settles it
+      - deleted
+    answer: 2
+    why: A timeout tells you nothing about whether money moved. "failed" risks charging twice, "paid" risks giving the service away. Unknown is a real state.
+  - q: Why is the call to the payment gateway made outside transaction.atomic()?
+    options:
+      - Gateways do not support transactions
+      - A slow network call would keep the transaction open, holding the database (on SQLite, blocking every other write) while you wait
+      - Django forbids network calls in atomic blocks
+      - It makes the charge cheaper
+    answer: 1
+    why: Transactions should be short. Waiting seconds for another company's server inside one makes everyone else wait too.
+  - q: Where should the list of allowed payment transitions live?
+    options:
+      - In every view that changes a payment
+      - In one place (a dict on the model) used by a single move_to() method
+      - In the frontend
+      - Nowhere, any change is fine
+    answer: 1
+    why: One source of truth means no code path can invent an impossible history, and the whole state machine can be read in five lines.
+  - q: How does the PaymentGateway interface help you?
+    options:
+      - It makes payments faster
+      - Services depend on the interface, so tests can pass fake gateways and switching providers only changes get_gateway()
+      - It encrypts card numbers
+      - It is required by Django REST Framework
+    answer: 1
+    why: That is Dependency Inversion. The business rules do not know which provider moves the money.

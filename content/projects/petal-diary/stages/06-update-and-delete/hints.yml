@@ -1,0 +1,28 @@
+nudge: Your create view already does almost everything edit needs. Which one argument makes a ModelForm work on an existing entry instead of a new one?
+approach: >-
+  Add the edit and delete paths with <int:pk>. entry_edit fetches the entry with get_object_or_404 and
+  is a copy of entry_create's shape, with instance=entry passed to EntryForm on GET and on POST, and a
+  redirect to diary:detail after saving. entry_delete fetches the entry; on POST it deletes and
+  redirects to diary:home, on GET it renders a confirmation page whose form posts back with a CSRF
+  token. Link to both from entry_detail.html.
+almost: |
+  # diary/views.py
+  def entry_edit(request: HttpRequest, pk: int) -> HttpResponse:
+      entry = get_object_or_404(Entry, pk=pk)
+      if request.method == "POST":
+          form = EntryForm(request.POST, ___=entry)
+          if form.is_valid():
+              form.save()
+              return redirect("diary:___", pk=entry.pk)
+      else:
+          form = EntryForm(___)
+      return render(request, "diary/entry_form.html", {"form": form, "heading": "Edit entry"})
+
+
+  @require_http_methods(["GET", "POST"])
+  def entry_delete(request: HttpRequest, pk: int) -> HttpResponse:
+      entry = get_object_or_404(Entry, pk=pk)
+      if request.method == "___":
+          entry.___()
+          return redirect("___")
+      return render(request, "diary/entry_confirm_delete.html", {"entry": entry})

@@ -1,0 +1,30 @@
+nudge: Which Python object holds the environment variables, and what type are its values?
+approach: >-
+  In studio/settings.py, import os and read each setting with os.environ.get(NAME, default): keep a
+  local default for SECRET_KEY, compare DJANGO_DEBUG with "1" to get a real bool, and wrap the cache
+  seconds in int(). Add a LOGGING dict with a console handler and a "plants" logger at level INFO. In
+  plants/services.py, create logger = logging.getLogger(__name__) and call logger.info(...) with the
+  plant's name when a reminder is created and when a plant is watered. Replace any print().
+almost: |
+  # studio/settings.py
+  import os
+
+  SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-bloom-studio-local-only")
+  DEBUG = os.environ.get("DJANGO_DEBUG", "___") == "1"
+  PLANTS_STATS_CACHE_SECONDS = ___(os.environ.get("PLANTS_STATS_CACHE_SECONDS", "60"))
+
+  LOGGING = {
+      "version": 1,
+      "disable_existing_loggers": False,
+      "handlers": {"console": {"class": "logging.___"}},
+      "loggers": {
+          "___": {"handlers": ["console"], "level": os.environ.get("PLANTS_LOG_LEVEL", "INFO")},
+      },
+  }
+
+  # plants/services.py
+  import logging
+
+  logger = logging.getLogger(___)
+  # ... inside create_water_reminders, when was_created is True:
+  logger.___("Reminder created: water %s on %s", plant.name, today)

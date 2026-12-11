@@ -1,0 +1,23 @@
+nudge: Where does ?page=2 show up inside your view, and what should happen when it says ?page=banana?
+approach: >-
+  Write method_not_allowed(request, allowed) once and use it in all four views. Split the GET code
+  of drink_list into list_drinks(request): order the drinks, apply the available and q filters from
+  request.GET, wrap them in Paginator(drinks, PAGE_SIZE), check the page number is a whole number
+  between 1 and num_pages, and return the page's drinks with count, page and pages.
+almost: |
+  def list_drinks(request: HttpRequest) -> JsonResponse:
+      drinks = Drink.objects.order_by("name")
+      available = request.GET.get("available")
+      if available is not None:
+          if available not in ("true", "false"):
+              return error_response("Unknown filter value.", {"available": "Use true or false."})
+          drinks = drinks.filter(is_available=___)
+      search = request.GET.get("q", "").strip()
+      if search:
+          drinks = drinks.filter(___=search)
+      paginator = Paginator(drinks, PAGE_SIZE)
+      page_number = request.GET.get("page", "1")
+      if not page_number.isdigit() or not 1 <= int(page_number) <= ___:
+          return error_response("That page does not exist.", {"page": ___})
+      page = paginator.page(int(page_number))
+      return JsonResponse({"drinks": [...], "count": ___, "page": ___, "pages": ___})

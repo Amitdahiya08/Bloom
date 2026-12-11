@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Glow Closet{% endblock %}
+
+{% block content %}
+  <h1>Glow Closet</h1>
+  <p>Everything in my closet, shelf by shelf.</p>
+
+  {% for category in categories %}
+    <h2><a href="{% url 'closet:category_detail' category.pk %}">{{ category.name }}</a></h2>
+    <ul class="cards">
+      {% for item in category.items.all %}
+        <li>{{ item.name }} <small>· {{ item.color }}</small></li>
+      {% empty %}
+        <li>Nothing on this shelf yet.</li>
+      {% endfor %}
+    </ul>
+  {% empty %}
+    <p>No categories yet. Add one in the admin at <a href="/admin/">/admin/</a>.</p>
+  {% endfor %}
+{% endblock %}

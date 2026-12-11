@@ -1,0 +1,25 @@
+questions:
+  - q: You add a new field to Entry in models.py and refresh the page. Django says "no such column". What did you forget?
+    options:
+      - To restart your computer
+      - To run makemigrations and then migrate
+      - To add the field to the template
+      - To delete db.sqlite3
+    answer: 1
+    why: Changing models.py only changes the shape you want. makemigrations writes the change down and migrate applies it to the database.
+  - q: In a Django model, which of these is a row of the table?
+    options:
+      - The Entry class
+      - The title field
+      - One Entry object, like the entry you wrote yesterday
+      - The migration file
+    answer: 2
+    why: The class is the table, each field is a column, and each object (one saved entry) is a row.
+  - q: Why do teams commit migration files to their code?
+    options:
+      - So every teammate's database and the live site get exactly the same changes in the same order
+      - Because Django deletes them otherwise
+      - So the site loads faster
+      - They do not; migration files are private to each laptop
+    answer: 0
+    why: Migrations are the history of the database's shape. Sharing them means everyone runs migrate and ends up with the same tables.

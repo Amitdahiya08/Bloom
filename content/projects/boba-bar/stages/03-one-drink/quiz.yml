@@ -1,0 +1,36 @@
+questions:
+- q: 'A client sends PATCH /api/boba/drinks/4/ with {"price": 200}. What should happen to the drink''s name?'
+  options:
+  - It stays the same; PATCH changes only the fields sent
+  - It becomes empty, because it was not sent
+  - The request is rejected because name is required
+  - The drink is replaced by a new one
+  answer: 0
+  why: PATCH is a partial update. Only the fields in the body change; PUT is the method that replaces the whole
+    resource.
+- q: The app deletes drink 4, the reply gets lost, and the app sends the same DELETE again. What is true?
+  options:
+  - Two drinks are now deleted
+  - The second DELETE brings the drink back
+  - The menu ends up the same as after one DELETE, so retrying is safe
+  - The server crashes because the drink is missing
+  answer: 2
+  why: DELETE is idempotent. The second call may answer 404, but the server's state is the same as after the first.
+- q: Why not use get_object_or_404 in an API view?
+  options:
+  - It is slower than filter().first()
+  - It raises Http404, and Django answers with an HTML page that apps cannot read as JSON
+  - It does not work with integer ids
+  - It deletes the object
+  answer: 1
+  why: The status is right, but the body is an HTML error page. An API should answer with its own JSON error shape
+    every time.
+- q: Which status code fits a successful DELETE with nothing to send back?
+  options:
+  - 200 OK
+  - 201 Created
+  - 204 No Content
+  - 404 Not Found
+  answer: 2
+  why: 204 means success with an intentionally empty body. 200 would also work if you returned something, but 204
+    says clearly that there is nothing to read.

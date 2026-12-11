@@ -1,0 +1,20 @@
+nudge: Django needs three things for /diary/ to work. Which of these is missing for you, the app in INSTALLED_APPS, the view in diary/views.py, or the two urls.py files?
+approach: >-
+  Add "diary", to INSTALLED_APPS in studio/settings.py. In diary/views.py write a function home(request)
+  that returns an HttpResponse containing "Petal Diary". Create diary/urls.py with app_name = "diary" and
+  one path for the empty string "" pointing to views.home with name="home". Finally, in studio/urls.py add
+  path("diary/", include("diary.urls")) so the studio sends /diary/ to your app.
+almost: |
+  # diary/urls.py
+  from django.urls import path
+
+  from diary import views
+
+  app_name = "___"
+
+  urlpatterns = [
+      path("___", views.___, name="___"),
+  ]
+
+  # studio/urls.py, inside urlpatterns
+  path("___/", include("___.urls")),

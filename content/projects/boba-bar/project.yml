@@ -1,0 +1,46 @@
+slug: boba-bar
+name: Boba Bar
+icon: cup-soda
+color: "#b07ad9"
+tagline: A bubble-tea shop's menu and orders as a JSON API, written by hand.
+app: boba
+url_prefix: /api/boba/
+outcomes:
+  - Build a JSON API with Django and JsonResponse, no framework magic
+  - Use HTTP methods (GET, POST, PATCH, DELETE) and the right status codes
+  - Try any API from the terminal with curl, on Mac and Windows
+  - Validate input and never trust prices sent by the client
+  - Save an order and its line items together with transaction.atomic
+  - Keep API code clean, with validation, serialisation and services in their own places
+skills: [api, web, data, design, quality]
+stages:
+  - slug: 01-first-json-endpoint
+    name: Your first JSON endpoint
+    build_minutes: 20
+    graded: true
+    weights: { api: 3, web: 1 }
+  - slug: 02-create-with-post
+    name: Create with POST
+    build_minutes: 25
+    graded: true
+    weights: { api: 3, web: 1 }
+  - slug: 03-one-drink
+    name: One drink, update, delete
+    build_minutes: 25
+    graded: true
+    weights: { api: 3, web: 1 }
+  - slug: 04-orders
+    name: Orders with line items
+    build_minutes: 30
+    graded: true
+    weights: { api: 2, data: 2, design: 1 }
+  - slug: 05-api-manners
+    name: API design manners
+    build_minutes: 25
+    graded: true
+    weights: { api: 3, design: 1 }
+  - slug: 06-clean-api-code
+    name: Clean API code
+    build_minutes: 30
+    graded: true
+    weights: { quality: 3, api: 1 }

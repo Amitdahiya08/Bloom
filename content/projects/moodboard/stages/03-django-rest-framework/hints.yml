@@ -1,0 +1,34 @@
+nudge: Which two things does a ModelViewSet need from you so it knows how to turn boards into JSON and which boards this user may touch?
+approach: >-
+  In pins/serializers.py write PinSerializer and BoardSerializer as ModelSerializers; in BoardSerializer add a
+  ReadOnlyField for owner (source="owner.username") and a nested PinSerializer(many=True, read_only=True) for pins.
+  In pins/api.py write BoardViewSet with serializer_class, permission_classes = [IsAuthenticated], get_queryset
+  returning the user's boards, and perform_create saving with owner=self.request.user. Register it on a DefaultRouter
+  in pins/api_urls.py with basename="board" and include that file under "api/pins/" in studio/urls.py.
+almost: |
+  # pins/serializers.py
+  class BoardSerializer(serializers.ModelSerializer):
+      owner = serializers.ReadOnlyField(source="___")
+      pins = PinSerializer(many=___, read_only=True)
+
+      class Meta:
+          model = Board
+          fields = ["id", "name", "is_public", "owner", "pins", "created_at"]
+
+
+  # pins/api.py
+  class BoardViewSet(viewsets.ModelViewSet):
+      serializer_class = ___
+      permission_classes = [___]
+
+      def get_queryset(self):
+          return self.request.user.___.all()
+
+      def perform_create(self, serializer):
+          serializer.save(owner=___)
+
+
+  # pins/api_urls.py
+  router = DefaultRouter()
+  router.register("___", BoardViewSet, basename="board")
+  urlpatterns = router.urls

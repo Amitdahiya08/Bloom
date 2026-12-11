@@ -1,0 +1,77 @@
+# The whole Bloom journey. The app reveals it one step at a time: learners see
+# finished projects, the current one, and only a teaser of the next. Never send
+# the full project list to the UI (docs/SPEC.md, "Hidden length").
+
+app:
+  name: Bloom
+  tagline: From Python basics to your first software engineering job, one petal at a time.
+
+# Identity titles. `at` is the engineer-meter percent where the title starts.
+levels:
+  - { key: seedling, title: Seedling, at: 0, line: "Every engineer starts here. You already know Python, so you are ahead." }
+  - { key: sprout, title: Sprout, at: 15, line: "Your first pages are live. You are officially building software." }
+  - { key: bud, title: Bud, at: 35, line: "Databases, forms and APIs. This is real engineer work." }
+  - { key: blossom, title: Blossom, at: 60, line: "Clean, tested, secure code. Interviewers notice this." }
+  - { key: full-bloom, title: Full Bloom, at: 100, line: "You built a production-style booking system. You are ready." }
+
+# Skill dimensions of the engineer meter (radar chart). Stage weights in
+# project.yml use these keys.
+skills:
+  - { key: web, label: Web & HTTP }
+  - { key: data, label: Databases & ORM }
+  - { key: api, label: REST APIs }
+  - { key: quality, label: Clean code & SOLID }
+  - { key: testing, label: Testing }
+  - { key: design, label: System design }
+  - { key: tools, label: Git & tools }
+
+# Tiers are salary-readiness milestones. A tier is reached when every project in
+# it is complete. Copy is honest: readiness to interview, not a promise of an offer.
+tiers:
+  - key: tier-1
+    order: 1
+    name: Entry-level Software Engineer
+    package: "Entry-level SDE"
+    headline: You now have the skills of an entry-level software engineer.
+    unlocked_message: >-
+      You can build a full Django web app with a database, forms and a JSON API, and explain how
+      the web works. That is the foundation every software engineering role is built on, and you
+      now have it. Keep going: the next level makes you ready for 8 LPA product-company roles.
+    next_teaser: Next, the 8 LPA level adds user accounts, security, real testing and clean architecture.
+    projects: [petal-diary, glow-closet, boba-bar]
+  - key: tier-2
+    order: 2
+    name: Product-ready
+    package: "8 LPA"
+    headline: You are ready for 8 LPA product-company roles.
+    unlocked_message: >-
+      Logins, permissions, Django REST Framework, tests you write yourself, fast queries and
+      SOLID design. Product companies hire for this. One final project stands between you and 12 LPA.
+    next_teaser: The final project, a real booking system, takes you to 12 LPA readiness.
+    projects: [moodboard, plant-pal]
+  - key: tier-3
+    order: 3
+    name: Interview-ready engineer
+    package: "12 LPA"
+    headline: You are ready for 12 LPA entry-level roles at product companies.
+    unlocked_message: >-
+      You designed and built a booking system that never double-books, survives retries, models
+      payments as a state machine and is covered by tests. You can walk an interviewer through every
+      decision. Go get that offer.
+    next_teaser: ""
+    projects: [bloom-salon]
+
+# Shown on the "Your promise" page from day one: what the whole journey makes
+# you capable of, without saying how long it is.
+promise:
+  headline: By the end of Bloom you will be able to...
+  outcomes:
+    - Build complete web applications with Python and Django, from an empty folder to a working site
+    - Design databases, write queries with the ORM, and keep data correct with constraints and transactions
+    - Build REST APIs that mobile and frontend teams can use, with Django REST Framework
+    - Add sign-up, login and permissions so users only see what is theirs
+    - Write automated tests and keep your code clean with SOLID and design principles
+    - Find and fix slow database queries, cache, log and run background jobs
+    - Design and build a booking system that never double-books, the classic interview problem
+    - Use Git, the terminal and AI tools the way working engineers do
+    - Explain every one of these confidently in a software engineering interview

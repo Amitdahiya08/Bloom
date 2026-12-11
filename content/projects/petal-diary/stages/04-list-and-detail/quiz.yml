@@ -1,0 +1,25 @@
+questions:
+  - q: Which line lists diary entries with the newest first?
+    options:
+      - Entry.objects.order_by("created_at")
+      - Entry.objects.order_by("-created_at")
+      - Entry.objects.get("newest")
+      - Entry.objects.all().reverse_by_date()
+    answer: 1
+    why: order_by sorts by a field, ascending by default. A minus sign in front flips it to descending, so the latest created_at comes first.
+  - q: Someone opens /diary/42/ but there is no entry 42. Your view uses Entry.objects.get(pk=pk). What do they see?
+    options:
+      - A 404 Not Found page
+      - An empty page with status 200
+      - A 500 server error, because get() raised DoesNotExist and nothing caught it
+      - Entry 1 instead
+    answer: 2
+    why: get() raises DoesNotExist when no row matches. Uncaught, it becomes a 500. get_object_or_404 turns it into the correct 404.
+  - q: What does "QuerySets are lazy" mean?
+    options:
+      - The database query runs only when the rows are actually needed, for example in a loop
+      - QuerySets load slowly on purpose
+      - Django caches every query forever
+      - You must call .run() on every QuerySet
+    answer: 0
+    why: Building or chaining a QuerySet costs nothing. Django sends the SQL when you loop over it, print it, count it or take an item.

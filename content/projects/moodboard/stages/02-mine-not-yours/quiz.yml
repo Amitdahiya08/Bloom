@@ -1,0 +1,33 @@
+questions:
+  - q: Riya opens /pins/boards/12/, which is Meera's PRIVATE board. What should she get?
+    options:
+      - 200, because she is logged in
+      - 403 Forbidden
+      - 404 Not Found
+      - A redirect to the login page
+    answer: 2
+    why: She must not even learn that board 12 exists. A 403 would confirm it does, so private things of other people answer 404.
+  - q: Meera's board is PUBLIC and Riya tries to add a pin to it. Which answer is most honest?
+    options:
+      - 404, so she learns nothing
+      - 403, because she can see the board but may not change it
+      - 200, but silently do nothing
+      - 401, because she is not logged in
+    answer: 1
+    why: Riya can already see the board, so pretending it does not exist would be confusing. 403 says "it exists, and you may not do that".
+  - q: Why does BoardForm list only name and is_public, and not owner?
+    options:
+      - ModelForms cannot show ForeignKey fields
+      - So nobody can create a board in someone else's name by sending a different owner; the view sets owner from request.user
+      - Because the owner is set automatically by Django
+      - To make the form shorter
+    answer: 1
+    why: Anything in the form can be sent by the client, including a fake owner. Ownership must come from the logged-in user, which the client cannot forge.
+  - q: Which lookup is the safest way to load a board the user is allowed to see?
+    options:
+      - Board.objects.get(pk=pk), then check the owner in the template
+      - get_object_or_404(Board, pk=pk)
+      - get_object_or_404(Board.objects.filter(Q(owner=user) | Q(is_public=True)), pk=pk)
+      - Board.objects.all()[pk]
+    answer: 2
+    why: Looking the board up only among the boards she may see makes the permission check part of the query, so forgetting an if cannot leak data.

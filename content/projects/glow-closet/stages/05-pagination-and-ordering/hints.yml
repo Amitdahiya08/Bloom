@@ -1,0 +1,23 @@
+nudge: Which Django class splits a list into pages, and which of its methods forgives a page number like "abc"?
+approach: >-
+  In item_list, after filtering, order the items using a SORT_ORDERS dictionary (name -> ["name", "id"],
+  newest -> ["-added_at", "-id"]), falling back to "name" when ?sort= is unknown. Then make a Paginator with
+  ITEMS_PER_PAGE = 10 and call get_page with request.GET.get("page"). Pass page_obj, color, query and sort to
+  the template. Loop over page_obj instead of items, print "Page X of Y", and add previous/next links that keep
+  q, color and sort.
+almost: |
+  ITEMS_PER_PAGE = 10
+  SORT_ORDERS = {"name": ["name", "id"], "newest": ["___", "-id"]}
+
+  def item_list(request):
+      ...
+      sort = request.GET.get("sort", "name")
+      if sort not in ___:
+          sort = "name"
+      items = items.order_by(*SORT_ORDERS[sort])
+      page_obj = Paginator(items, ___).___(request.GET.get("page"))
+      ...
+
+  <!-- template -->
+  {% for item in ___ %} ... {% endfor %}
+  Page {{ page_obj.___ }} of {{ page_obj.paginator.___ }}

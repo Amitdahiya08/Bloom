@@ -1,0 +1,20 @@
+nudge: Where does the text after the ? in the URL arrive in your view, and which QuerySet method narrows a list of rows?
+approach: >-
+  Add in_laundry (BooleanField, default False) to Item and run makemigrations. Add the item_list view and its
+  path "items/". In the view read color and q from request.GET (with "" as the default, and strip spaces).
+  Start from Item.objects.exclude(in_laundry=True). If color is not empty, filter with color__iexact. If q is
+  not empty, filter with a Q object: name__icontains OR category__name__icontains. Order by name and render.
+  In the template use {% empty %} to say "No items match".
+almost: |
+  # closet/views.py
+  from django.db.models import Q
+
+  def item_list(request):
+      color = request.GET.get("___", "").strip()
+      query = request.GET.get("___", "").strip()
+      items = Item.objects.___(in_laundry=True)
+      if color:
+          items = items.filter(color_____=color)
+      if query:
+          items = items.filter(Q(name__icontains=query) ___ Q(___=query))
+      return render(request, "closet/item_list.html", {"items": items.order_by("name"), ...})

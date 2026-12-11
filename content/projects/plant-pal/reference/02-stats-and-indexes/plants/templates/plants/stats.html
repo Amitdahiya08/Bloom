@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Plant Pal stats{% endblock %}
+{% block content %}
+<h1>Room stats</h1>
+<p><a href="{% url 'plants:list' %}">Back to my plants</a></p>
+<table>
+  <thead>
+    <tr><th>Room</th><th>Plants</th><th>Waterings</th><th>Average ml</th><th>Last watered</th></tr>
+  </thead>
+  <tbody>
+    {% for room in rooms %}
+      <tr>
+        <td>{{ room.name }}</td>
+        <td>{{ room.plant_count }}</td>
+        <td>{{ room.watering_count }}</td>
+        <td>{% if room.avg_ml is not None %}{{ room.avg_ml|floatformat:0 }}{% else %}-{% endif %}</td>
+        <td>{% if room.last_watered %}{{ room.last_watered|date:"Y-m-d" }}{% else %}never{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">No rooms yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

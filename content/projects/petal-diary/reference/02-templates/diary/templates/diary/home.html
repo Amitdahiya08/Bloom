@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Petal Diary{% endblock %}
+
+{% block content %}
+  <h1>Petal Diary</h1>
+  <p>Today is {{ today|date:"l, j F Y" }}.</p>
+
+  <h2>How are you feeling?</h2>
+  {% if moods %}
+    <ul class="cards">
+      {% for mood in moods %}
+        <li>{{ mood }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No moods yet.</p>
+  {% endif %}
+{% endblock %}

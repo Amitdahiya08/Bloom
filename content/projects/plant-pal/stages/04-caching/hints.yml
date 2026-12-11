@@ -1,0 +1,30 @@
+nudge: Where should the code that forgets the cached stats live, so that every watering made through Plant Pal runs it?
+approach: >-
+  In services.py, keep one constant cache key. cached_room_stats() tries cache.get(key); if the result
+  is None it builds a list of dicts from room_stats().values(...), stores it with cache.set(key, value,
+  timeout=settings.PLANTS_STATS_CACHE_SECONDS) and returns it. water_plant() creates the Watering and
+  then deletes the key. The stats view calls cached_room_stats(); a new POST-only water view calls
+  water_plant(plant, on=timezone.localdate()) and redirects to the list.
+almost: |
+  # plants/services.py
+  STATS_CACHE_KEY = "plants:room-stats:v1"
+  STATS_FIELDS = ("name", "plant_count", "watering_count", "avg_ml", "last_watered")
+
+  def cached_room_stats():
+      stats = cache.get(___)
+      if stats is ___:
+          stats = list(room_stats().values(*STATS_FIELDS))
+          cache.set(STATS_CACHE_KEY, stats, timeout=settings.___)
+      return stats
+
+  def water_plant(plant, on, amount_ml=250):
+      watering = Watering.objects.create(plant=plant, watered_on=on, amount_ml=amount_ml)
+      cache.___(STATS_CACHE_KEY)
+      return watering
+
+  # plants/views.py
+  @require_POST
+  def water(request, pk):
+      plant = get_object_or_404(Plant, pk=pk)
+      services.water_plant(plant, on=timezone.___())
+      return redirect("___")

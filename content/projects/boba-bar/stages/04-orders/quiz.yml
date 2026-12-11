@@ -1,0 +1,38 @@
+questions:
+- q: 'An order request arrives with {"drink_id": 1, "quantity": 2, "price": 1}. Taro costs 180 in your database.
+    What total should the order have?'
+  options:
+  - '2'
+  - '360'
+  - '182'
+  - Reject it, because price is not allowed
+  answer: 1
+  why: The server ignores prices sent by the client and uses drink.price from its own database, 2 x 180 = 360. Extra
+    fields are simply not read.
+- q: Why does each OrderItem store its own unit_price?
+  options:
+  - To save a database query when listing drinks
+  - So the client can choose the price
+  - Because ForeignKeys cannot reach the drink's price
+  - So old orders keep the price they were sold at, even after the menu price changes
+  answer: 3
+  why: It is a snapshot. Receipts and refunds must use the price at the moment of purchase, not today's price.
+- q: Inside transaction.atomic(), the Order saves, line 1 saves, then line 2 raises an error. What is in the database
+    afterwards?
+  options:
+  - 'Nothing from this order: every write is rolled back'
+  - Only the order
+  - The order and line 1
+  - The order, line 1, and an empty line 2
+  answer: 0
+  why: Atomic means all or nothing. An error inside the block undoes every write made inside it.
+- q: A drink appears in past orders and its ForeignKey uses on_delete=PROTECT. What should DELETE on that drink
+    answer?
+  options:
+  - 204, and delete the orders too
+  - 500, because Django raises ProtectedError
+  - 409 Conflict with a JSON error suggesting to mark it unavailable
+  - 404 Not Found
+  answer: 2
+  why: The request conflicts with the current state (receipts need the drink). Check first and answer 409 with a
+    helpful message instead of letting ProtectedError become a 500.

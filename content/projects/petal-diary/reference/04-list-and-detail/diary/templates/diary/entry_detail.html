@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}{{ entry.title }}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'diary:home' %}">&larr; All entries</a></p>
+  <article class="card">
+    <h1>{{ entry.title }}</h1>
+    <p><small>Feeling {{ entry.get_mood_display }} · {{ entry.created_at|date:"j M Y, H:i" }}</small></p>
+    {{ entry.body|linebreaks }}
+  </article>
+{% endblock %}

@@ -1,0 +1,26 @@
+nudge: Which side of the relationship holds the link, and which file describes your tables? Start in closet/models.py.
+approach: >-
+  Add "closet" to INSTALLED_APPS and include closet.urls in studio/urls.py. In closet/models.py write
+  Category (a name) and Item (name, color, a ForeignKey called category with on_delete=models.PROTECT and
+  related_name="items", and added_at with auto_now_add=True). Run makemigrations and migrate. For the home
+  page, pass all categories to the template and loop over category.items.all inside a loop over categories.
+  For the category page, take pk from the URL, use get_object_or_404 and show category.items.
+almost: |
+  # closet/models.py
+  class Item(models.Model):
+      name = models.CharField(max_length=100)
+      color = models.CharField(max_length=30)
+      category = models.ForeignKey(___, on_delete=models.___, related_name="___")
+      added_at = models.DateTimeField(___=True)
+
+  # closet/views.py
+  def category_detail(request, pk):
+      category = get_object_or_404(___, pk=pk)
+      items = category.___.order_by("name")
+      return render(request, "closet/category_detail.html", {"category": category, "items": items})
+
+  # closet/templates/closet/home.html
+  {% for category in categories %}
+    <h2>{{ category.name }}</h2>
+    {% for item in ___ %} ... {% endfor %}
+  {% endfor %}

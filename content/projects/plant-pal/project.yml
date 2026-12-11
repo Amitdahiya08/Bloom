@@ -1,0 +1,46 @@
+slug: plant-pal
+name: Plant Pal
+icon: sprout
+color: "#3fae7a"
+tagline: Plant-care reminders and room stats, built the way product teams build for speed.
+app: plants
+url_prefix: /plants/
+outcomes:
+  - Find and fix the N+1 query problem with select_related and prefetch_related
+  - Let the database count and average with annotate, and speed up lookups with an index
+  - Write a background job as a management command that is safe to run twice
+  - Cache slow answers and clear the cache the moment the data changes
+  - Read settings and secrets from environment variables and log like a professional
+  - Explain Liskov, Interface Segregation and the Strategy pattern with your own code
+skills: [data, design, quality, testing, tools]
+stages:
+  - slug: 01-n-plus-one
+    name: The N+1 problem
+    build_minutes: 25
+    graded: true
+    weights: { data: 3, testing: 1 }
+  - slug: 02-stats-and-indexes
+    name: Stats, aggregations and indexes
+    build_minutes: 25
+    graded: true
+    weights: { data: 3, design: 1 }
+  - slug: 03-water-reminders
+    name: Jobs that run on their own
+    build_minutes: 25
+    graded: true
+    weights: { design: 2, data: 1, tools: 1 }
+  - slug: 04-caching
+    name: Caching, and forgetting on time
+    build_minutes: 25
+    graded: true
+    weights: { design: 3, data: 1 }
+  - slug: 05-settings-and-logging
+    name: Settings, secrets and logging
+    build_minutes: 20
+    graded: true
+    weights: { tools: 2, quality: 1 }
+  - slug: 06-solid-strategies
+    name: SOLID part 2 and the Strategy pattern
+    build_minutes: 30
+    graded: true
+    weights: { quality: 3, design: 1, testing: 1 }

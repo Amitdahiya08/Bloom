@@ -1,0 +1,32 @@
+nudge: When your check says "free" but another request inserts first, what exactly does the database do with your insert, and where in book_slot could you catch that?
+approach: >-
+  Add a UniqueConstraint on fields=["slot"] with condition=Q(status__in=["held", "confirmed"]) and
+  migrate. In services.py, book_slot runs the exists() check and Booking.objects.create(...) inside
+  transaction.atomic(), with try/except IntegrityError around the whole with block that raises
+  SlotUnavailable. The viewset's create() validates a BookingRequestSerializer (whose validate()
+  checks the stylist offers the service), calls book_slot, returns 201 with BookingSerializer, and
+  returns 409 with {"error": ...} on SlotUnavailable.
+almost: |
+  def book_slot(*, slot, service, customer_name, customer_email) -> Booking:
+      try:
+          with transaction.___():
+              if slot.bookings.filter(status__in=["held", "confirmed"]).___():
+                  raise SlotUnavailable
+              return Booking.objects.create(
+                  slot=slot, service=service,
+                  customer_name=customer_name, customer_email=customer_email,
+              )
+      except ___ as exc:
+          raise SlotUnavailable from exc
+
+
+  class BookingViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+      ...
+      def create(self, request):
+          incoming = BookingRequestSerializer(data=request.data)
+          incoming.is_valid(raise_exception=___)
+          try:
+              booking = services.book_slot(**incoming.validated_data)
+          except services.SlotUnavailable:
+              return Response({"error": "___"}, status=status.HTTP_409_CONFLICT)
+          return Response(BookingSerializer(booking).data, status=status.___)

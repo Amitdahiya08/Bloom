@@ -1,0 +1,33 @@
+questions:
+  - q: What does a client receive when it goes over a DRF throttle's rate?
+    options:
+      - 403 Forbidden
+      - 429 Too Many Requests, without the view's code running
+      - 500 Internal Server Error
+      - The request waits until the next minute and then runs
+    answer: 1
+    why: The throttle refuses the request before your view runs, with 429 and a hint about when to retry.
+  - q: Why set pagination_class on the salon's viewsets instead of a global REST_FRAMEWORK default?
+    options:
+      - Global settings are slower
+      - A global default would change the shape of every other API in the studio (like Moodboard's) and could break its clients and tests
+      - DRF does not support global pagination
+      - Per-view pagination is more secure
+    answer: 1
+    why: Changing a response shape is a breaking change. Scoping it to the salon keeps other apps exactly as they were.
+  - q: In your architecture, which layer should catch IntegrityError and turn it into SlotUnavailable?
+    options:
+      - The view
+      - The service, which then raises a domain exception the view maps to 409
+      - The serializer
+      - The template
+    answer: 1
+    why: Database details stay below the service layer; the view only maps domain exceptions to HTTP status codes.
+  - q: An interviewer asks you to design BookMyShow. What is a strong order for your answer?
+    options:
+      - Start with the database engine and the cloud provider
+      - Requirements, entities and relationships, API, the hard parts (double booking, holds, retries, payments), then scaling up
+      - Write the code for the booking view first
+      - Talk about microservices and Kafka first
+    answer: 1
+    why: A structured walk from the problem to the hard parts shows you understand what matters. Scale comes last, built on a correct core.

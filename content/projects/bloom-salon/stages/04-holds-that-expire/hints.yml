@@ -1,0 +1,31 @@
+nudge: Your partial constraint counts every row whose status is "held". What does an old hold whose time is up still say in the database, and when should that change?
+approach: >-
+  Add expires_at (nullable) and migrate. In clock.py, SystemClock.now() returns timezone.now(). In
+  services.py, a helper stale_holds(now) returns held bookings excluding expires_at__gt=now, and
+  live_bookings(now) returns confirmed bookings or held ones with expires_at__gt=now. book_slot reads
+  now = clock.now(), and inside atomic() updates stale_holds(now).filter(slot=slot) to expired, checks,
+  then creates the booking with status held and expires_at now + 10 minutes. available_slots excludes
+  pk__in=live_bookings(now).values("slot_id"). expire_stale_holds returns stale_holds(now).update(...).
+almost: |
+  def stale_holds(now: datetime) -> QuerySet[Booking]:
+      return Booking.objects.filter(status=Booking.Status.HELD).exclude(expires_at__gt=___)
+
+
+  def live_bookings(now: datetime) -> QuerySet[Booking]:
+      return Booking.objects.filter(
+          Q(status=Booking.Status.___) | Q(status=Booking.Status.HELD, expires_at__gt=___)
+      )
+
+
+  def book_slot(*, slot, service, customer_name, customer_email, clock: Clock = SYSTEM_CLOCK) -> Booking:
+      now = clock.___()
+      try:
+          with transaction.atomic():
+              stale_holds(now).filter(slot=slot).update(status=Booking.Status.___)
+              if slot.bookings.filter(status__in=["held", "confirmed"]).exists():
+                  raise SlotUnavailable
+              return Booking.objects.create(
+                  ..., status=Booking.Status.HELD, expires_at=now + timedelta(minutes=___),
+              )
+      except IntegrityError as exc:
+          raise SlotUnavailable from exc

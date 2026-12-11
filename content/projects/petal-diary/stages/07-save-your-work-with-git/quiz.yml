@@ -1,0 +1,25 @@
+questions:
+  - q: You edited views.py and ran git add views.py. What has happened so far?
+    options:
+      - The change is saved in history for good
+      - The change is staged, ready to go into the next commit, but not committed yet
+      - The change is uploaded to GitHub
+      - Nothing; git add only lists files
+    answer: 1
+    why: git add puts changes in the staging area. Only git commit seals them into the history as a save point.
+  - q: Which of these should be listed in .gitignore for your studio?
+    options:
+      - diary/views.py
+      - diary/migrations/0001_initial.py
+      - The .venv folder and db.sqlite3
+      - manage.py
+    answer: 2
+    why: The virtual environment can be recreated with uv sync, and the database holds your private data. Code and migrations belong in the repo.
+  - q: What is the difference between Git and GitHub?
+    options:
+      - They are two names for the same thing
+      - GitHub is the newer version of Git
+      - Git is for Windows and GitHub is for Mac
+      - Git is the version control program on your computer; GitHub is a website that hosts copies of Git repositories
+    answer: 3
+    why: Git works fully offline on your laptop. GitHub (like GitLab and Bitbucket) stores repositories online so people can share and review them.

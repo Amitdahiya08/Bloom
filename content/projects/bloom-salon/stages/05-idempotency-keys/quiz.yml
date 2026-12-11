@@ -1,0 +1,33 @@
+questions:
+  - q: Why does a mobile app retry a POST at all?
+    options:
+      - It is a bug in the app
+      - It cannot tell "the request never arrived" from "it arrived but the answer was lost", and retrying is its only way to find out
+      - Servers ask clients to send everything twice
+      - To make the request faster
+    answer: 1
+    why: Lost responses are normal on real networks. A well-behaved client retries, so the server must make retries harmless.
+  - q: Who generates the idempotency key, and when?
+    options:
+      - The server, after saving the booking
+      - The client, once per intention (one booking), and it sends the same key on every retry of that booking
+      - The database, as the primary key
+      - The client, a new one for every retry
+    answer: 1
+    why: The key names the intention. A new key per retry would make every retry look like a new booking.
+  - q: The same Idempotency-Key arrives with a different slot. What should the server do?
+    options:
+      - Return the first booking anyway
+      - Create a second booking for the new slot
+      - Refuse with 422, because the client reused a key for a different request
+      - Delete the first booking
+    answer: 2
+    why: Replaying the old booking would hide a client bug and give the customer the wrong slot. 422 tells the client exactly what went wrong.
+  - q: Why store "no key" as NULL rather than an empty string in a unique column?
+    options:
+      - NULL takes less space
+      - A unique column allows many NULLs but only one empty string, so "" would make the second key-less booking fail
+      - Empty strings are not allowed in CharFields
+      - Django converts "" to NULL automatically
+    answer: 1
+    why: Databases treat NULLs as unknown and never equal to each other, so unique constraints skip them. Two empty strings are equal, so they clash.

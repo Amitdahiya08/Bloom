@@ -1,0 +1,24 @@
+nudge: Which part decides who can SEE a board (get_queryset) and which part decides who can CHANGE it (a permission class)? And which authentication class must come first to get a 401?
+approach: >-
+  Write IsOwnerOrReadOnly in pins/permissions.py with has_object_permission: True for SAFE_METHODS, otherwise
+  obj.owner == request.user. Add it to BoardViewSet.permission_classes after IsAuthenticated. Make get_queryset
+  return own or public boards (a visible_to method on a BoardQuerySet keeps the rule in one place). Add
+  "rest_framework.authtoken" to INSTALLED_APPS and migrate, add path("token/", obtain_auth_token) in
+  pins/api_urls.py next to *router.urls, and set authentication_classes = [TokenAuthentication, SessionAuthentication].
+almost: |
+  # pins/permissions.py
+  class IsOwnerOrReadOnly(BasePermission):
+      def has_object_permission(self, request, view, obj) -> bool:
+          if request.method in ___:
+              return True
+          return ___ == request.user
+
+
+  # pins/api.py
+  class BoardViewSet(viewsets.ModelViewSet):
+      serializer_class = BoardSerializer
+      authentication_classes = [___, SessionAuthentication]
+      permission_classes = [IsAuthenticated, ___]
+
+      def get_queryset(self):
+          return Board.objects.___(self.request.user)

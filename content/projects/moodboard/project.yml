@@ -1,0 +1,46 @@
+slug: moodboard
+name: Moodboard
+icon: layout-grid
+color: "#c86fc9"
+tagline: Your own Pinterest-style boards, with real accounts, a REST API and tests you write yourself.
+app: pins
+url_prefix: /pins/
+outcomes:
+  - Add sign-up, login and logout, and explain how passwords are stored safely
+  - Make sure every user sees and edits only what is hers (authorization, 404 vs 403)
+  - Build a REST API with Django REST Framework serializers, viewsets and routers
+  - Protect an API with permissions and tokens, and explain sessions vs tokens
+  - Write your own automated tests with arrange, act, assert
+  - Design code that is open to new features without edits, using Open/Closed and Dependency Inversion
+skills: [web, data, api, testing, quality, design]
+stages:
+  - slug: 01-sign-up-log-in
+    name: Sign up, log in, log out
+    build_minutes: 25
+    graded: true
+    weights: { web: 3, data: 1 }
+  - slug: 02-mine-not-yours
+    name: Mine, not yours
+    build_minutes: 30
+    graded: true
+    weights: { web: 2, data: 2, design: 1 }
+  - slug: 03-django-rest-framework
+    name: Django REST Framework
+    build_minutes: 25
+    graded: true
+    weights: { api: 4 }
+  - slug: 04-permissions-and-tokens
+    name: API permissions and tokens
+    build_minutes: 25
+    graded: true
+    weights: { api: 3, web: 1 }
+  - slug: 05-write-your-own-tests
+    name: Write your own tests
+    build_minutes: 30
+    graded: true
+    weights: { testing: 5 }
+  - slug: 06-solid-notifiers
+    name: SOLID, part 1, pluggable notifiers
+    build_minutes: 35
+    graded: true
+    weights: { quality: 4, testing: 1, design: 1 }

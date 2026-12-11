@@ -1,0 +1,37 @@
+questions:
+- q: 'A client POSTs {"name": "Taro", "price": "abc"}. What should your API answer?'
+  options:
+  - 500, because saving it would crash
+  - 404, because no such price exists
+  - 201, and store the price as 0
+  - 400 with an error that says what is wrong with price
+  answer: 3
+  why: The client sent bad input it can fix, so it is a 4xx. A clear 400 with details tells the app exactly which
+    field to fix; a 500 would mean your server is broken.
+- q: A new drink was saved successfully. Which status code fits best?
+  options:
+  - 200 OK
+  - 201 Created
+  - 204 No Content
+  - 302 Found
+  answer: 1
+  why: 201 says a new resource was created, and the body carries it (with its new id). 200 is fine for reads; 204
+    means success with no body.
+- q: Why does curl get 403 Forbidden on POST until you add @csrf_exempt?
+  options:
+  - curl is blocked by Django on purpose
+  - The URL needs a trailing slash
+  - Django's CSRF check wants a secret form token, and curl or an app has none
+  - POST is not allowed without logging in
+  answer: 2
+  why: CsrfViewMiddleware rejects unsafe methods without a valid token. Browser forms get the token from the page;
+    API clients do not, so an API without login cookies exempts its views.
+- q: Why check isinstance(price, bool) when you already check isinstance(price, int)?
+  options:
+  - In Python, True and False are ints (True == 1), so a price of true would sneak through
+  - Booleans are slower to save
+  - JSON booleans become strings in Python
+  - Django cannot store booleans
+  answer: 0
+  why: 'bool is a subclass of int, so isinstance(True, int) is True. Rejecting bools stops "price": true from becoming
+    a 1-rupee drink.'

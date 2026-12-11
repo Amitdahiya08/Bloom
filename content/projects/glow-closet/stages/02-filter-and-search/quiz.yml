@@ -1,0 +1,33 @@
+questions:
+  - q: "A visitor opens /closet/items/?color=pink&q=dress. What is request.GET.get(\"q\", \"\") in your view?"
+    options:
+      - "\"pink\""
+      - "\"dress\""
+      - "\"color=pink&q=dress\""
+      - "None, because q is not a field on Item"
+    answer: 1
+    why: request.GET holds each key=value pair of the query string. The key q has the value "dress". It has nothing to do with your model's fields.
+  - q: You want items whose name contains "top" OR whose category is called "Tops". Which line does that?
+    options:
+      - "Item.objects.filter(name__icontains=\"top\", category__name=\"Tops\")"
+      - "Item.objects.filter(name__icontains=\"top\").filter(category__name=\"Tops\")"
+      - "Item.objects.filter(Q(name__icontains=\"top\") | Q(category__name=\"Tops\"))"
+      - "Item.objects.exclude(name__icontains=\"top\")"
+    answer: 2
+    why: Commas and chained filter() calls both mean AND. For OR you wrap each condition in Q and join them with |.
+  - q: "Your view runs items = Item.objects.all(), then items = items.filter(color=\"pink\"), then renders the page. How many database queries do those two lines run before the template loops?"
+    options:
+      - None. QuerySets are lazy and run when the template needs the rows.
+      - One, for all()
+      - Two, one per line
+      - One per item in the closet
+    answer: 0
+    why: Building a QuerySet does not touch the database. Django runs one query, with every filter in it, when the rows are actually used.
+  - q: Why use color__iexact instead of color= for the color filter?
+    options:
+      - iexact is faster
+      - iexact ignores capital letters, so "Pink" also finds "pink"
+      - iexact also finds colors that only contain the text, like "hot pink"
+      - color= does not work on CharFields
+    answer: 1
+    why: iexact is an exact match that ignores case. Finding text inside a value is what icontains does.

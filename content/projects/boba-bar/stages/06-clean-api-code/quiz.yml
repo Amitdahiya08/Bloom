@@ -1,0 +1,36 @@
+questions:
+- q: Where should the rule "an order's total is the sum of the server's prices" live?
+  options:
+  - views.py, because the view handles the order request
+  - serializers.py, because the total appears in the JSON
+  - validation.py, because it involves numbers
+  - services.py, because it is a business rule, independent of HTTP
+  answer: 3
+  why: It is what the shop does, whether the order comes from the API, the admin or a script. Services hold business
+    rules; views only call them.
+- q: What is the main benefit of validate_drink raising ValidationFailed instead of returning an errors dict?
+  options:
+  - Callers cannot forget to check for errors, and their code only describes the happy path
+  - Exceptions are faster than dicts
+  - It lets the database validate the data
+  - It removes the need for status codes
+  answer: 0
+  why: A raised exception stops the flow unless someone handles it, so one place (the decorator) can turn it into
+    a 400 for every view.
+- q: Your json_endpoint decorator wraps every view. What is a decorator?
+  options:
+  - A comment that documents a function
+  - A Django setting for views
+  - A function that takes a function and returns a new function that adds behaviour around it
+  - A class that every view must inherit from
+  answer: 2
+  why: '@json_endpoint([...]) above a view replaces it with a wrapper that checks the method, calls the view, and
+    turns ValidationFailed into a 400.'
+- q: Why is place_order(customer_name, items) easier to test than the order view?
+  options:
+  - It runs faster because it skips the database
+  - It takes plain Python values, so a test needs no HTTP request, JSON or URL
+  - Services are tested automatically by Django
+  - It has no return value
+  answer: 1
+  why: Separating the business rule from HTTP lets you call it directly with clean inputs and check the result.

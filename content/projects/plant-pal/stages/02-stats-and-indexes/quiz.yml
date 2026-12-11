@@ -1,0 +1,33 @@
+questions:
+  - q: You want each plant to carry the number of times it was watered. Which call fits?
+    options:
+      - Plant.objects.aggregate(times=Count("waterings"))
+      - Plant.objects.annotate(times=Count("waterings"))
+      - Plant.objects.count()
+      - Plant.objects.filter(waterings__isnull=False)
+    answer: 1
+    why: annotate() adds a computed value to every object (GROUP BY per plant). aggregate() would squash all plants into one single number.
+  - q: A room has 2 plants with 4 waterings between them. Room.objects.annotate(p=Count("plants"), w=Count("plants__waterings")) gives p = 4. Why?
+    options:
+      - Count is broken in SQLite
+      - The JOIN with waterings repeats each plant once per watering, so plants are counted more than once
+      - The room has 4 plants in another table
+      - annotate only works on one field at a time
+    answer: 1
+    why: Joining plants and waterings makes one row per watering, so each plant appears several times. Count("plants", distinct=True) counts each plant once.
+  - q: What does a database index trade off?
+    options:
+      - Faster reads on that column, slightly slower writes and extra disk space
+      - Faster writes, slower reads
+      - Nothing, so you should index every column
+      - It only helps when the table is empty
+    answer: 0
+    why: An index is a sorted copy kept up to date on every insert and update. Lookups get much faster; writes do a bit more work and the index uses space.
+  - q: EXPLAIN on SQLite prints "SCAN plants_watering". What does that tell you?
+    options:
+      - The query used an index
+      - The database reads every row of the table to answer
+      - The query failed
+      - The table is empty
+    answer: 1
+    why: SCAN means a full table scan. With a useful index you would see SEARCH ... USING INDEX instead.

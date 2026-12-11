@@ -1,0 +1,29 @@
+nudge: Which three things can a payment provider do when you ask it to charge a card, and which payment status fits each one?
+approach: >-
+  In models.py, InvalidTransition plus a Payment model with a Status TextChoices, an
+  ALLOWED_TRANSITIONS dict and move_to() that raises or saves, and a partial UniqueConstraint on
+  booking for pending/paid. payments.py holds the exceptions, the Protocol, FakeGateway (tok_ok,
+  tok_timeout, else declined) and get_gateway(). pay_for_booking checks the hold is live by the clock,
+  creates the pending payment (IntegrityError means BookingNotPayable), calls gateway.charge outside a
+  transaction, moves to failed on PaymentDeclined, returns untouched on GatewayTimeout, and on success
+  sets charge_id, moves to paid and confirms the booking inside one atomic block. A @action pay maps
+  paid/failed/pending to 200/402/202 and BookingNotPayable to 409.
+almost: |
+  def pay_for_booking(*, booking, token, gateway: PaymentGateway, clock: Clock = SYSTEM_CLOCK) -> Payment:
+      payment = start_payment(booking, now=clock.now())   # pending, or BookingNotPayable
+      try:
+          charge_id = gateway.___(amount=payment.amount, token=token, reference=f"payment-{payment.pk}")
+      except PaymentDeclined:
+          payment.move_to(Payment.Status.___)
+          return payment
+      except ___:
+          return payment          # unknown: change nothing
+      with transaction.atomic():
+          payment.charge_id = charge_id
+          payment.move_to(Payment.Status.___)
+          booking.status = Booking.Status.___
+          booking.save(update_fields=["status"])
+      return payment
+
+
+  PAYMENT_STATUS_CODES = {"paid": 200, "failed": ___, "pending": ___}

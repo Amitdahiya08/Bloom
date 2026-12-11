@@ -1,0 +1,33 @@
+questions:
+  - q: The product team wants WhatsApp notifications too. With your Notifier design, what changes?
+    options:
+      - share_board gets a new elif branch for WhatsApp
+      - You add a WhatsAppNotifier class and choose it where the notifier is picked; share_board does not change
+      - Every test of share_board must be rewritten
+      - The Notification model gets a whatsapp field
+    answer: 1
+    why: That is the Open/Closed Principle. New behaviour arrives as new code that implements the interface, while the working business rule stays closed for edits.
+  - q: Which statement describes Dependency Inversion?
+    options:
+      - Low-level classes should inherit from high-level classes
+      - The business rule and the delivery details both depend on a small abstraction, not on each other
+      - Every function must receive all its arguments as keywords
+      - Dependencies should be imported at the bottom of the file
+    answer: 1
+    why: share_board depends on Notifier, and EmailNotifier implements Notifier. Neither knows the other directly, so either can change on its own.
+  - q: Why is a FakeNotifier better than the real EmailNotifier in a test of share_board?
+    options:
+      - Fakes are required by Django
+      - It records exactly what was sent, needs no email setup or database rows, and keeps the test about the sharing rule only
+      - Real notifiers cannot be used in tests at all
+      - Fakes make the code run faster in production
+    answer: 1
+    why: Injecting a fake isolates the rule under test and lets you assert precisely on the message and recipient.
+  - q: What happens when you call Notifier() on an ABC with an @abstractmethod notify?
+    options:
+      - It returns an object whose notify does nothing
+      - Python raises TypeError, because the abstract method is not implemented
+      - It sends a default email
+      - It works only inside tests
+    answer: 1
+    why: Abstract classes cannot be instantiated. Only subclasses that implement every abstract method can be created.

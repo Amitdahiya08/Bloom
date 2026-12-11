@@ -1,0 +1,26 @@
+nudge: Which model should the query start from so that a room with no plants still shows up, and which function adds a computed value to each row?
+approach: >-
+  In plants/services.py, start from Room.objects and call annotate() with four named values:
+  plant_count = Count of "plants" (distinct, because the waterings join repeats plants),
+  watering_count = Count of "plants__waterings", avg_ml = Avg of "plants__waterings__amount_ml",
+  last_watered = Max of "plants__waterings__watered_on". Order by name. The view passes the result to
+  the template; the template reads room.plant_count and friends. Finally add a models.Index on
+  watered_on in Watering's Meta and make a migration.
+almost: |
+  # plants/services.py
+  from django.db.models import Avg, Count, Max
+
+  from .models import Room
+
+  def room_stats():
+      return Room.objects.annotate(
+          plant_count=Count("___", distinct=___),
+          watering_count=Count("plants__waterings"),
+          avg_ml=___("plants__waterings__amount_ml"),
+          last_watered=___("plants__waterings__watered_on"),
+      ).order_by("___")
+
+  # plants/models.py, inside class Watering
+  class Meta:
+      ordering = ["-watered_on"]
+      indexes = [models.Index(fields=["___"], name="watering_date_idx")]

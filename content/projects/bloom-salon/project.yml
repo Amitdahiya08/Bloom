@@ -1,0 +1,56 @@
+slug: bloom-salon
+name: Bloom Salon
+icon: scissors
+color: "#b794f4"
+tagline: A salon booking API that never double-books. The classic interview problem, built by you.
+app: salon
+url_prefix: /api/salon/
+outcomes:
+  - Design a booking system on paper first, then turn the design into models and constraints
+  - Stop double booking with transactions and a database constraint, and explain the race in an interview
+  - Hold a slot for a few minutes, and test time-based rules with a clock you control
+  - Make retries safe with idempotency keys, and model payments as a state machine
+  - Cancel, refund and send emails only after the data is safely saved
+  - Ship an API with rate limits and pagination, and walk an interviewer through every decision
+skills: [design, data, api, quality, testing]
+stages:
+  - slug: 01-design-first
+    name: Design first
+    build_minutes: 30
+    graded: true
+    weights: { design: 3, data: 2 }
+  - slug: 02-availability
+    name: Free slots, in salon time
+    build_minutes: 30
+    graded: true
+    weights: { api: 2, data: 2 }
+  - slug: 03-book-a-slot
+    name: Book a slot, never twice
+    build_minutes: 30
+    graded: true
+    weights: { data: 2, design: 2, api: 1 }
+  - slug: 04-holds-that-expire
+    name: Holds that expire
+    build_minutes: 30
+    graded: true
+    weights: { design: 2, testing: 2, quality: 1 }
+  - slug: 05-idempotency-keys
+    name: "Safe retries: idempotency keys"
+    build_minutes: 25
+    graded: true
+    weights: { api: 2, design: 2 }
+  - slug: 06-payments-state-machine
+    name: Payments as a state machine
+    build_minutes: 35
+    graded: true
+    weights: { design: 2, quality: 2, testing: 1 }
+  - slug: 07-cancel-refund-notify
+    name: Cancel, refund and notify
+    build_minutes: 30
+    graded: true
+    weights: { data: 2, design: 1, api: 1 }
+  - slug: 08-ship-ready
+    name: Ship-ready (the grand finale)
+    build_minutes: 35
+    graded: true
+    weights: { api: 2, quality: 2, design: 2 }

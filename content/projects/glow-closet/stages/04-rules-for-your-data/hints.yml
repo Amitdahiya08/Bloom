@@ -1,0 +1,26 @@
+nudge: Which rules belong to the table itself (models.py, Meta.constraints) and which are about what a person ticked in a form (forms.py)?
+approach: >-
+  In models.py: add unique=True to Category.name; add a price DecimalField (max_digits=8, decimal_places=2,
+  default=0) to Item; in Item's Meta add constraints, a UniqueConstraint on category and name and a
+  CheckConstraint with condition=models.Q(price__gte=0). Run makemigrations and migrate. In forms.py add
+  clean_items to OutfitForm: get the items from self.cleaned_data, raise forms.ValidationError when there are
+  fewer than two, or when any item has in_laundry True, and otherwise return the items.
+almost: |
+  # closet/models.py, inside class Item
+  price = models.DecimalField(max_digits=8, decimal_places=2, default=___)
+
+  class Meta:
+      constraints = [
+          models.UniqueConstraint(fields=["___", "___"], name="unique_item_name_per_category"),
+          models.CheckConstraint(condition=models.Q(price_____=0), name="item_price_not_negative"),
+      ]
+
+  # closet/forms.py, inside class OutfitForm
+  def clean_items(self):
+      items = self.cleaned_data["___"]
+      if len(items) < 2:
+          raise forms.ValidationError("An outfit needs at least two items.")
+      dirty = [item.name for item in items if ___]
+      if dirty:
+          raise forms.ValidationError(f"{', '.join(dirty)} is in the laundry.")
+      return ___

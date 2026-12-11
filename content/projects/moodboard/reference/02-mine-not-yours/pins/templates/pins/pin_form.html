@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Add a pin · Moodboard{% endblock %}
+{% block content %}
+  <h1>Add a pin to {{ board.name }}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Pin it</button>
+  </form>
+{% endblock %}

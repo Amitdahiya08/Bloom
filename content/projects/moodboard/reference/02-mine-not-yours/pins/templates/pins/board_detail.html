@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ board.name }} · Moodboard{% endblock %}
+{% block content %}
+  <h1>{{ board.name }}</h1>
+  <p>by {{ board.owner.username }} · {% if board.is_public %}public{% else %}private{% endif %}</p>
+  {% if is_owner %}<p><a class="button" href="{% url 'pins:pin-create' board.pk %}">Add a pin</a></p>{% endif %}
+  <ul class="cards">
+    {% for pin in board.pins.all %}
+      <li>
+        <img src="{{ pin.image_url }}" alt="{{ pin.title }}" style="max-width: 100%; border-radius: 10px;">
+        <strong>{{ pin.title }}</strong>
+        {% if pin.note %}<p>{{ pin.note }}</p>{% endif %}
+      </li>
+    {% empty %}
+      <li>No pins on this board yet.</li>
+    {% endfor %}
+  </ul>
+  <p><a href="{% url 'pins:home' %}">Back to my boards</a></p>
+{% endblock %}

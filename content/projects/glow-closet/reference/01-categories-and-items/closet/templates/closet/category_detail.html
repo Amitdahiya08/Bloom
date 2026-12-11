@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}{{ category.name }}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:home' %}">&larr; My closet</a></p>
+  <h1>{{ category.name }}</h1>
+  <ul class="cards">
+    {% for item in items %}
+      <li>{{ item.name }} <small>· {{ item.color }}</small></li>
+    {% empty %}
+      <li>Nothing in {{ category.name }} yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

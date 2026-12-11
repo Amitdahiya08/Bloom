@@ -1,0 +1,31 @@
+nudge: Which part of a model tells the database about rules like "ends after it starts", so it refuses bad rows on its own?
+approach: >-
+  Add "salon" to INSTALLED_APPS and write salon/DESIGN.md from the template first. Then write the
+  four models with exactly the field names in the contract. Service gets a CheckConstraint on
+  duration_minutes__gt=0. Slot gets a CheckConstraint with ends_at__gt=F("starts_at") and a
+  UniqueConstraint on stylist and starts_at. Booking gets a Status TextChoices class and a status
+  CharField defaulting to Status.HELD. Run makemigrations and migrate, register all four in admin.py,
+  then run seed_salon.
+almost: |
+  class Slot(models.Model):
+      stylist = models.ForeignKey(Stylist, on_delete=models.CASCADE, related_name="___")
+      starts_at = models.DateTimeField()
+      ends_at = models.DateTimeField()
+
+      class Meta:
+          constraints = [
+              models.UniqueConstraint(fields=["___", "___"], name="one_slot_per_stylist_start"),
+              models.CheckConstraint(
+                  condition=models.Q(ends_at__gt=models.F("___")),
+                  name="slot_ends_after_it_starts",
+              ),
+          ]
+
+
+  class Booking(models.Model):
+      class Status(models.TextChoices):
+          HELD = "held", "Held"
+          ___ = "___", "___"
+          ...
+
+      status = models.CharField(max_length=20, choices=Status.choices, default=___)

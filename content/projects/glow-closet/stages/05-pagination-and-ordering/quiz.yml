@@ -1,0 +1,33 @@
+questions:
+  - q: You pass a QuerySet of 10,000 items to Paginator(items, 10) and show page 3. What does the database send back for the page?
+    options:
+      - All 10,000 rows, and Python keeps rows 21 to 30
+      - Only 10 rows, using LIMIT 10 OFFSET 20 (plus a COUNT query for the page total)
+      - Rows 1 to 30, because earlier pages must be loaded first
+      - Nothing, the page is built from a cache
+    answer: 1
+    why: Paginator slices the QuerySet, and Django turns the slice into LIMIT and OFFSET, so only one page of rows leaves the database.
+  - q: A visitor opens /closet/items/?page=banana. With paginator.get_page(request.GET.get("page")), what happens?
+    options:
+      - A 500 error
+      - A 404 page
+      - She sees page 1
+      - She sees an empty list
+    answer: 2
+    why: get_page() is the forgiving version. Text that is not a number gives the first page, and a number past the end gives the last page.
+  - q: Why sort by ["-added_at", "-id"] instead of just "-added_at"?
+    options:
+      - Two items added at the same moment could swap places between requests, so one might show on two pages and another on none
+      - Django cannot sort by a date alone
+      - It makes the query use less memory
+      - The minus sign only works when there are two fields
+    answer: 0
+    why: The id is unique, so it breaks every tie and the order is the same on every request. Stable order means stable pages.
+  - q: "Why not write items.order_by(request.GET.get(\"sort\", \"name\"))?"
+    options:
+      - order_by only accepts constants
+      - It is fine, Django checks the value
+      - "?sort=banana raises a FieldError (a 500 page), and visitors could sort by any column. Use an allowlist."
+      - It would sort in reverse
+    answer: 2
+    why: Values from the URL are untrusted. Mapping a few allowed words to real orderings keeps the page safe and predictable.

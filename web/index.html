@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fff7fa" />
+    <title>Bloom</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cg transform=%22translate(16 16)%22 fill=%22%23e84a8a%22%3E%3Cellipse ry=%229%22 rx=%225%22 cy=%22-7%22/%3E%3Cellipse ry=%229%22 rx=%225%22 cy=%22-7%22 transform=%22rotate(72)%22/%3E%3Cellipse ry=%229%22 rx=%225%22 cy=%22-7%22 transform=%22rotate(144)%22/%3E%3Cellipse ry=%229%22 rx=%225%22 cy=%22-7%22 transform=%22rotate(216)%22/%3E%3Cellipse ry=%229%22 rx=%225%22 cy=%22-7%22 transform=%22rotate(288)%22/%3E%3Ccircle r=%224%22 fill=%22%23ffb38a%22/%3E%3C/g%3E%3C/svg%3E" />
+    <script>
+      // Apply the theme before first paint to avoid a flash.
+      try {
+        var t = localStorage.getItem("bloom-theme") || "system";
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

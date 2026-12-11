@@ -1,0 +1,25 @@
+questions:
+  - q: You open http://127.0.0.1:8000/diary/ in your browser. In what order does Django handle it?
+    options:
+      - The view runs first, then Django looks up the URL
+      - Django matches the path in urls.py, runs that view, and sends back its response
+      - Django opens the HTML file called diary.html and sends it
+      - The browser runs your views.py file itself
+    answer: 1
+    why: The path is matched in urls.py first, which picks the view. The view returns a response, and Django sends it back to the browser.
+  - q: What must a Django view return?
+    options:
+      - A string of HTML
+      - A URL
+      - An HttpResponse (or something that builds one)
+      - Nothing, it just prints the page
+    answer: 2
+    why: A view always returns an HttpResponse. A plain string is not enough; HttpResponse wraps it with a status code and headers.
+  - q: Your view and urls.py look perfect, but /diary/ shows "Page not found". The diary app is in INSTALLED_APPS. What is the most likely cause?
+    options:
+      - The studio's urls.py does not include diary.urls yet
+      - The server needs a faster computer
+      - The view is missing a print() call
+      - The page needs a database first
+    answer: 0
+    why: The studio's urls.py is the front door. Until it has path("diary/", include("diary.urls")), Django never looks at your app's URL list.

@@ -1,0 +1,36 @@
+questions:
+- q: Which endpoint follows REST naming best for "list the drinks that are sold out"?
+  options:
+  - GET /api/boba/getSoldOutDrinks/
+  - POST /api/boba/drinks/sold-out/
+  - GET /api/boba/drinks/?available=false
+  - GET /api/boba/drink/list/unavailable/
+  answer: 2
+  why: The resource is still drinks (a plural noun), GET is the verb, and a filter belongs in the query string.
+- q: A client sends PUT to /api/boba/drinks/, which only supports GET and POST. What is the best answer?
+  options:
+  - 405 Method Not Allowed, as JSON, with an Allow header listing GET and POST
+  - 400 Bad Request
+  - 404 Not Found
+  - 500, since the view has no code for PUT
+  answer: 0
+  why: The URL exists but not for that method, which is exactly 405. Keeping the usual JSON error shape and the
+    Allow header tells the client what will work.
+- q: 'Why did wrapping the list in {"drinks": [...]} back in stage 1 pay off now?'
+  options:
+  - It made the JSON smaller
+  - Browsers cache objects better than lists
+  - Paginator only works with dicts
+  - You could add count, page and pages next to the list without breaking existing clients
+  answer: 3
+  why: Clients that read body["drinks"] still work; new clients can also read the page fields. A bare list would
+    have had to change shape.
+- q: What is the difference between 401 and 403?
+  options:
+  - They mean the same thing
+  - 401 means not logged in (who are you?); 403 means logged in but not allowed
+  - 401 is for GET, 403 is for POST
+  - 403 means the server is down
+  answer: 1
+  why: 401 Unauthorized is about authentication (identity); 403 Forbidden is about authorization (permission). You
+    will use both in the next level.

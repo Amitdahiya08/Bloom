@@ -1,0 +1,30 @@
+nudge: When Riya asks for board 12, which boards should Django even search through? And where should the owner of a new board come from?
+approach: >-
+  Add Board and Pin with the exact fields and related_names, then makemigrations and migrate. Home lists
+  request.user.boards.all(). For create, use a ModelForm without owner, save with commit=False and set the owner.
+  Write get_visible_board(user, pk) that uses get_object_or_404 on a queryset filtered by Q(owner=user) |
+  Q(is_public=True), and get_own_board(user, pk) that calls it and raises PermissionDenied when the owner is
+  someone else. board_detail uses the first helper, pin_create the second. Put @login_required on every view.
+almost: |
+  def get_visible_board(user, pk: int) -> Board:
+      visible = Board.objects.filter(Q(___) | Q(___))
+      return get_object_or_404(___, pk=pk)
+
+
+  def get_own_board(user, pk: int) -> Board:
+      board = get_visible_board(user, pk)
+      if board.owner != ___:
+          raise ___("Only the owner can change this board.")
+      return board
+
+
+  @login_required
+  def pin_create(request, pk):
+      board = get_own_board(request.user, pk)
+      form = PinForm(request.POST or None)
+      if request.method == "POST" and form.is_valid():
+          pin = form.save(commit=___)
+          pin.board = ___
+          pin.save()
+          return redirect("pins:board-detail", pk=board.pk)
+      return render(request, "pins/pin_form.html", {"form": form, "board": board})

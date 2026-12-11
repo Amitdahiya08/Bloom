@@ -1,0 +1,24 @@
+nudge: DRF has a ready-made answer for "at most N requests per minute" and another for "10 items per page". Which two class attributes on a view switch them on, and how do you limit only the create action?
+approach: >-
+  In views.py add SalonPagination(PageNumberPagination) with page_size = 10 and set it as
+  pagination_class on the service and stylist viewsets. Add BookingRateThrottle(UserRateThrottle)
+  with scope "salon_bookings" and rate "10/minute", and in BookingViewSet override get_throttles() to
+  return [BookingRateThrottle()] only when self.action == "create". Review views.py and services.py
+  against the architecture rules and move anything misplaced. Add API, Preventing double booking and
+  Trade-offs sections to salon/DESIGN.md.
+almost: |
+  class SalonPagination(PageNumberPagination):
+      page_size = ___
+
+
+  class BookingRateThrottle(UserRateThrottle):
+      scope = "salon_bookings"
+      rate = "___"
+
+
+  class BookingViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+      ...
+      def get_throttles(self):
+          if self.action == "___":
+              return [BookingRateThrottle()]
+          return super().___()

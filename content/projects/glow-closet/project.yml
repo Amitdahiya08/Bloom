@@ -1,0 +1,46 @@
+slug: glow-closet
+name: Glow Closet
+icon: shirt
+color: "#b794f4"
+tagline: A wardrobe and outfit planner. Linked data, smart searches and your first clean-code habits.
+app: closet
+url_prefix: /closet/
+outcomes:
+  - Link tables together with ForeignKey (one-to-many) and ManyToManyField (many-to-many)
+  - Filter and search data with query strings, filter(), icontains, Q objects and exclude()
+  - Make bad data impossible with form validation, unique fields and database constraints
+  - Page through long lists with Paginator and a safe, stable sort order
+  - Keep views thin by moving business logic into services.py (Single Responsibility)
+  - Answer the interview questions about relationships, constraints and pagination with confidence
+skills: [data, web, quality]
+stages:
+  - slug: 01-categories-and-items
+    name: Categories and items
+    build_minutes: 25
+    graded: true
+    weights: { data: 3, web: 1 }
+  - slug: 02-filter-and-search
+    name: Filter and search
+    build_minutes: 25
+    graded: true
+    weights: { data: 3, web: 1 }
+  - slug: 03-outfits
+    name: Outfits
+    build_minutes: 30
+    graded: true
+    weights: { data: 3, web: 1 }
+  - slug: 04-rules-for-your-data
+    name: Rules your data must follow
+    build_minutes: 25
+    graded: true
+    weights: { data: 3, quality: 1 }
+  - slug: 05-pagination-and-ordering
+    name: Pagination and ordering
+    build_minutes: 20
+    graded: true
+    weights: { data: 2, web: 2 }
+  - slug: 06-tidy-up-single-responsibility
+    name: "Tidy up: Single Responsibility"
+    build_minutes: 30
+    graded: true
+    weights: { quality: 4, data: 1 }

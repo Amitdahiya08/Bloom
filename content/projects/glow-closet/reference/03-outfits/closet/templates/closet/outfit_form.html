@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Plan an outfit{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:outfit_list' %}">&larr; My outfits</a></p>
+  <h1>Plan an outfit</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save outfit</button>
+  </form>
+{% endblock %}

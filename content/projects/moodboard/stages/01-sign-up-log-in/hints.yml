@@ -1,0 +1,24 @@
+nudge: Which line in studio/urls.py gives you /accounts/login/ without writing a login view yourself, and which folder does the login template have to be in?
+approach: >-
+  Add "pins" to INSTALLED_APPS and the two redirect settings. In studio/urls.py include django.contrib.auth.urls
+  under "accounts/" and pins.urls under "pins/". In pins/urls.py set app_name = "pins" and add home and signup.
+  Protect home with @login_required. Write templates/registration/login.html next to base.html. The signup view
+  is a normal form view with UserCreationForm: on a valid POST save the form, call login(request, user), and
+  redirect to "pins:home".
+almost: |
+  # pins/views.py
+  @___
+  def home(request):
+      return render(request, "pins/home.html")
+
+
+  def signup(request):
+      if request.method == "POST":
+          form = ___(request.POST)
+          if form.is_valid():
+              user = form.___()
+              login(request, ___)
+              return redirect("___")
+      else:
+          form = UserCreationForm()
+      return render(request, "pins/signup.html", {"form": form})

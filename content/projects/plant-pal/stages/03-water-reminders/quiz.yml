@@ -1,0 +1,33 @@
+questions:
+  - q: What does it mean that a job is idempotent?
+    options:
+      - It runs very fast
+      - Running it twice gives the same result as running it once
+      - It never fails
+      - It runs only once per day
+    answer: 1
+    why: Idempotent jobs can be retried or run twice by accident without duplicating their effect, which is exactly what happens in real systems.
+  - q: Your reminder job uses get_or_create. Why add a UniqueConstraint on (plant, due_on) as well?
+    options:
+      - It makes the job run faster
+      - Two runs starting at the same moment could both check, find nothing and both create; the database constraint refuses the second insert
+      - get_or_create does not work without it
+      - Django requires a constraint on every model
+    answer: 1
+    why: The check in Python and the insert are two steps, so two runs can slip between them. The constraint is enforced by the database itself, so it is the final guard.
+  - q: What does the cron line "0 8 * * *" mean?
+    options:
+      - Every 8 minutes
+      - At 08:00 every day
+      - On the 8th of every month
+      - 8 times a day
+    answer: 1
+    why: The five fields are minute, hour, day of month, month and weekday. Minute 0, hour 8, every day, every month, every weekday.
+  - q: Why does the command accept a --date option instead of always using today's date?
+    options:
+      - Cron cannot pass the current date
+      - So tests and debugging can pretend it is any day, without depending on the real clock
+      - Django does not know today's date
+      - It makes the command idempotent
+    answer: 1
+    why: Passing "today" in makes the logic testable with fixed dates. Code that reads the clock deep inside can only be tested on the real today.

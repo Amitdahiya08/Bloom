@@ -1,0 +1,29 @@
+nudge: When the retry arrives, the slot already looks taken, by the first attempt. What should book_slot look at before it checks whether the slot is free?
+approach: >-
+  Add idempotency_key (unique, null=True, blank=True) and migrate. The view reads
+  request.headers.get("Idempotency-Key") or None and passes it to book_slot. At the top of book_slot,
+  if a booking with that key exists, compare slot_id, service_id and customer_email: return it when
+  they match, raise IdempotencyKeyReused when they do not. Otherwise create the booking with the key.
+  In the IntegrityError branch, look the key up again and replay if found, else raise
+  SlotUnavailable. The view maps IdempotencyKeyReused to 422.
+almost: |
+  def booking_for_key(key: str | None) -> Booking | None:
+      if not key:
+          return ___
+      return Booking.objects.filter(idempotency_key=key).___()
+
+
+  def replay(earlier: Booking, *, slot, service, customer_email) -> Booking:
+      same_request = (
+          earlier.slot_id == slot.pk
+          and earlier.service_id == ___
+          and earlier.customer_email == ___
+      )
+      if not same_request:
+          raise ___
+      return earlier
+
+
+  # inside book_slot, first thing:
+  if earlier := booking_for_key(idempotency_key):
+      return replay(earlier, slot=slot, service=service, customer_email=customer_email)

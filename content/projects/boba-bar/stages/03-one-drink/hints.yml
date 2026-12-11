@@ -1,0 +1,21 @@
+nudge: How does drink_detail know which drink the URL means, and what should it do first if that drink does not exist?
+approach: >-
+  Look up the drink by pk with filter().first(); None means a JSON 404 through error_response.
+  Then branch on request.method: GET returns the drink, DELETE deletes and returns
+  HttpResponse(status=204), PATCH calls update_drink. update_drink reads the body, calls
+  drink_errors(data, partial=True, current=drink), and if there are no errors sets only the fields
+  present in data, saves, and returns the drink's dict.
+almost: |
+  @csrf_exempt
+  def drink_detail(request: HttpRequest, pk: int) -> HttpResponse:
+      drink = Drink.objects.filter(pk=___).first()
+      if drink is None:
+          return error_response(f"There is no drink with id {pk}.", status=___)
+      if request.method == "GET":
+          return JsonResponse(___)
+      if request.method == "PATCH":
+          return update_drink(request, drink)
+      if request.method == "DELETE":
+          ___
+          return HttpResponse(status=___)
+      return HttpResponseNotAllowed(["GET", "PATCH", "DELETE"])

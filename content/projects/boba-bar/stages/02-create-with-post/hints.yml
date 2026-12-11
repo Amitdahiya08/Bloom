@@ -1,0 +1,20 @@
+nudge: Where does the JSON a client sends end up in your view, and what does json.loads do when the text is not JSON?
+approach: >-
+  Mark drink_list with @csrf_exempt. When request.method is "POST", call create_drink(request).
+  create_drink parses request.body with json.loads inside try/except ValueError (400 if it fails or
+  is not a dict), then asks drink_errors(data) for a dict of problems. Any problems: 400 with
+  error_response("Some fields need fixing.", errors). None: create the drink and return its dict
+  with status=201.
+almost: |
+  def create_drink(request: HttpRequest) -> JsonResponse:
+      try:
+          data = json.loads(___)
+      except ValueError:
+          return error_response("The request body is not valid JSON.")
+      if not isinstance(data, dict):
+          return error_response(___)
+      errors = drink_errors(data)
+      if errors:
+          return error_response("Some fields need fixing.", ___)
+      drink = Drink.objects.create(name=___, price=___, is_available=data.get("is_available", ___))
+      return JsonResponse(drink_to_dict(drink), status=___)

@@ -1,0 +1,25 @@
+questions:
+  - q: What does the Single Responsibility Principle ask of a function?
+    options:
+      - It must be shorter than ten lines
+      - It should have one reason to change, one job
+      - It may only be called from one place
+      - It must not call other functions
+    answer: 1
+    why: Single Responsibility is about jobs, not length. Code that mixes web handling and business rules changes for two different reasons, so it should be split.
+  - q: Your item_list view filters, searches, hides the laundry and sorts. Next week a JSON API needs the same search. What is the clean move?
+    options:
+      - Copy the view's query code into the API view
+      - Make the API call the item_list view and read the HTML
+      - Move the query code into services.filter_items and call it from both views
+      - Put the search in the template with template tags
+    answer: 2
+    why: One function holds the rule, and every caller reuses it. That is DRY and Single Responsibility together.
+  - q: Which line belongs in a thin view?
+    options:
+      - "items = items.filter(Q(name__icontains=query) | Q(category__name__icontains=query))"
+      - "query = request.GET.get(\"q\", \"\").strip()"
+      - "if len(items) < 2: problems.append(\"An outfit needs at least two items.\")"
+      - "items = items.exclude(in_laundry=True)"
+    answer: 1
+    why: Reading the request is web work, the view's job. The other three are closet rules and belong in services.py.

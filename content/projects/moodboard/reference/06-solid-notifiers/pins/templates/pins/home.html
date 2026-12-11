@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Moodboard{% endblock %}
+{% block content %}
+  <h1>Hello, {{ user.username }}</h1>
+  <p><a class="button" href="{% url 'pins:board-create' %}">New board</a></p>
+  <ul class="cards">
+    {% for board in boards %}
+      <li><a href="{% url 'pins:board-detail' board.pk %}">{{ board.name }}</a>
+        {% if board.is_public %}(public){% else %}(private){% endif %}</li>
+    {% empty %}
+      <li>No boards yet. Make your first one!</li>
+    {% endfor %}
+  </ul>
+  {% if notifications %}
+    <h2>News for you</h2>
+    <ul class="cards">
+      {% for note in notifications %}<li>{{ note.message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">Log out</button>
+  </form>
+{% endblock %}

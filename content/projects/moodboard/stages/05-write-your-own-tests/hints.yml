@@ -1,0 +1,31 @@
+nudge: What is the one rule in Moodboard that would hurt most if it broke? Can you write a test that opens a page as a stranger and checks she is kept out?
+approach: >-
+  In pins/tests.py make a class that inherits from django.test.TestCase. In setUp create two users with
+  User.objects.create(username=...). Write at least three test_ methods, each with arrange (create boards,
+  force_login), act (one self.client request), assert (assertRedirects, assertEqual on status_code,
+  assertContains). Include one security test: a signed-out visitor redirected, or a stranger getting 404 or 403.
+  Run uv run python manage.py test pins until it says OK.
+almost: |
+  from django.contrib.auth.models import User
+  from django.test import TestCase
+
+  from pins.models import Board
+
+
+  class BoardPageTests(TestCase):
+      def setUp(self):
+          self.riya = User.objects.create(username="riya")
+          self.meera = User.objects.create(username="meera")
+
+      def test_signed_out_visitor_is_sent_to_login(self):
+          response = self.client.get("___")
+          self.assertRedirects(response, "___")
+
+      def test_someone_elses_private_board_is_404(self):
+          board = Board.objects.create(owner=___, name="Secret plans")
+          self.client.force_login(___)
+          response = self.client.get(f"/pins/boards/{board.pk}/")
+          self.assertEqual(response.status_code, ___)
+
+      def test_home_lists_only_my_boards(self):
+          ___

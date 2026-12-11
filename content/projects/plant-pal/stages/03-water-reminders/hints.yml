@@ -1,0 +1,37 @@
+nudge: Which Django ORM method creates a row only if a matching one does not exist yet, and tells you whether it created it?
+approach: >-
+  Add the Reminder model with a UniqueConstraint on plant and due_on, and migrate. In services.py, a
+  needs_water(plant, today) helper uses plant.last_watered() and the WATER_EVERY_DAYS dict. Then
+  create_water_reminders(today) loops over plants (with prefetch_related("waterings")), calls
+  Reminder.objects.get_or_create(plant=plant, due_on=today) for the thirsty ones and counts the
+  created ones. The command in plants/management/commands/water_reminders.py reads --date, falls back
+  to timezone.localdate(), calls the service and writes the count with self.stdout.write.
+almost: |
+  # plants/services.py
+  def needs_water(plant, today):
+      last = plant.last_watered()
+      if last is None:
+          return ___
+      return last + timedelta(days=WATER_EVERY_DAYS[plant.___]) <= today
+
+  def create_water_reminders(today):
+      created = 0
+      for plant in Plant.objects.prefetch_related("waterings"):
+          if not needs_water(plant, today):
+              continue
+          _, was_created = Reminder.objects.___(plant=plant, due_on=today)
+          if was_created:
+              created += 1
+      return created
+
+  # plants/management/commands/water_reminders.py
+  class Command(BaseCommand):
+      help = "Create today's watering reminders. Safe to run more than once."
+
+      def add_arguments(self, parser):
+          parser.add_argument("--date", type=date.___)
+
+      def handle(self, *args, **options):
+          today = options["date"] or timezone.___()
+          created = create_water_reminders(today)
+          self.stdout.write(f"Created {created} reminder(s) for {today}.")

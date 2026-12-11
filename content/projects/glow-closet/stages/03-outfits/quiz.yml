@@ -1,0 +1,25 @@
+questions:
+  - q: An outfit has many items and an item can be in many outfits. How does the database store this?
+    options:
+      - An item_ids column on Outfit holding a list of ids
+      - An outfit_id foreign key on Item
+      - A third table with one row per (outfit, item) link
+      - A text field with the item names separated by commas
+    answer: 2
+    why: Neither side can hold a list in one column, so a join table stores each link as a row with two foreign keys.
+  - q: Outfit has items = models.ManyToManyField(Item, related_name="outfits"). How do you get every outfit that uses the crop top?
+    options:
+      - "top.outfits.all()"
+      - "top.outfit_set.all()"
+      - "Outfit.objects.get(items=top)"
+      - "top.items.all()"
+    answer: 0
+    why: related_name names the way back from Item to Outfit. get() would fail as soon as the top is in more than one outfit.
+  - q: "Your view does outfit = form.save(commit=False), then outfit.save(), then redirects. The outfit has a name but no items. Why?"
+    options:
+      - CheckboxSelectMultiple does not send the chosen items
+      - With commit=False, the many-to-many links wait for form.save_m2m(), which was never called
+      - ManyToMany fields can only be set in the admin
+      - The outfit needs to be saved twice
+    answer: 1
+    why: Links in the join table need the outfit's id, so Django cannot save them before the outfit exists. form.save() handles both; after commit=False you call form.save_m2m() yourself.

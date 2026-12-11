@@ -1,0 +1,25 @@
+questions:
+  - q: settings.py has DEBUG = bool(os.environ.get("DJANGO_DEBUG", "1")). The server sets DJANGO_DEBUG=0. What is DEBUG?
+    options: ["False", "True", "0", "It raises an error"]
+    answer: 1
+    why: Environment values are text. "0" is a non-empty string, and bool of any non-empty string is True. Compare instead, for example == "1".
+  - q: Why keep SECRET_KEY in an environment variable instead of in settings.py?
+    options:
+      - Environment variables are faster to read
+      - The code (and Git history) can be shared without sharing the secret, and each server gets its own value
+      - Django refuses to start otherwise
+      - It makes the key longer
+    answer: 1
+    why: Code gets copied, pushed and reviewed. Secrets belong to each environment, so they live outside the code.
+  - q: A reminder job sent a reminder. Which log level fits best?
+    options: [DEBUG, INFO, ERROR, CRITICAL]
+    answer: 1
+    why: INFO is for normal, noteworthy events. DEBUG is for bug-hunting details; ERROR and CRITICAL are for failures.
+  - q: Inside a management command, where should the "Created 2 reminder(s)" summary go?
+    options:
+      - print(...)
+      - self.stdout.write(...), because it is output for the person running the command
+      - logger.critical(...)
+      - Nowhere, commands should be silent
+    answer: 1
+    why: A command's own result is meant for whoever runs it, so self.stdout.write fits (and tests can capture it). Events inside your services go to the logger.

@@ -1,0 +1,30 @@
+nudge: An outfit has many items, and an item is in many outfits. Which model field describes "many on both sides"? Then think about forms.py.
+approach: >-
+  Add an Outfit model with name and items = ManyToManyField(Item, related_name="outfits"), run makemigrations and
+  migrate, and register it in the admin. Create closet/forms.py with OutfitForm, a ModelForm with fields name and
+  items (CheckboxSelectMultiple widget). Add three views and paths: outfit_list (outfits/), outfit_create
+  (outfits/new/) and outfit_detail (outfits/<int:pk>/). outfit_create follows the same GET/POST pattern as the
+  diary's create view and redirects to the new outfit's page.
+almost: |
+  # closet/models.py
+  class Outfit(models.Model):
+      name = models.CharField(max_length=100)
+      items = models.___(Item, related_name="___")
+
+  # closet/forms.py
+  class OutfitForm(forms.ModelForm):
+      class Meta:
+          model = ___
+          fields = ["name", "items"]
+          widgets = {"items": forms.___}
+
+  # closet/views.py
+  def outfit_create(request):
+      if request.method == "POST":
+          form = OutfitForm(request.POST)
+          if form.is_valid():
+              outfit = form.___()
+              return redirect("closet:___", pk=outfit.pk)
+      else:
+          form = OutfitForm()
+      return render(request, "closet/outfit_form.html", {"form": form})

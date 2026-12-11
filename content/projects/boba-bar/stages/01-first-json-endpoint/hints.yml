@@ -1,0 +1,15 @@
+nudge: Which file says which Python function answers /api/boba/drinks/, and does your studio know the boba app exists yet?
+approach: >-
+  Add "boba" to INSTALLED_APPS. Write the Drink model and migrate. Create boba/urls.py with
+  app_name = "boba" and a "drinks/" path named "drink-list", and include it under "api/boba/" in
+  studio/urls.py. The view orders the drinks by name, turns each one into a dict with id, name,
+  price and is_available, and returns JsonResponse({"drinks": that_list}).
+almost: |
+  # boba/views.py
+  def drink_to_dict(drink: Drink) -> dict:
+      return {"id": drink.pk, "name": ___, "price": ___, "is_available": ___}
+
+
+  def drink_list(request: HttpRequest) -> JsonResponse:
+      drinks = Drink.objects.order_by(___)
+      return JsonResponse({"drinks": [___ for drink in drinks]})

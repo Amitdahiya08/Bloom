@@ -1,0 +1,25 @@
+questions:
+  - q: Your outfit form already refuses duplicate category names. Why also add unique=True to Category.name?
+    options:
+      - The form check does not work without it
+      - The database then refuses duplicates from every path, including the shell, scripts and two requests at the same moment
+      - unique=True makes the category list load faster
+      - Django requires it on every CharField
+    answer: 1
+    why: A form only guards the page it is on. A database constraint guards every way a row can be written, so it is the real guarantee.
+  - q: You want "no two items with the same name in the same category", but "Classic" in Tops and "Classic" in Shoes is fine. What do you write?
+    options:
+      - "unique=True on Item.name"
+      - "unique=True on Item.category"
+      - "UniqueConstraint(fields=[\"category\", \"name\"], name=\"unique_item_name_per_category\")"
+      - "CheckConstraint(condition=Q(name__ne=\"Classic\"), name=\"no_classic\")"
+    answer: 2
+    why: unique=True on name would forbid the same name anywhere. A UniqueConstraint on both fields only forbids the same pair.
+  - q: Inside OutfitForm.clean_items(), what does raising forms.ValidationError("An outfit needs at least two items.") do?
+    options:
+      - Crashes the page with a 500 error
+      - Makes form.is_valid() return False, so nothing is saved and the form shows the message
+      - Saves the outfit but shows a warning
+      - Deletes the items that were picked
+    answer: 1
+    why: Validation errors are collected by the form. is_valid() returns False, your view renders the form again, and the message appears next to the items field.

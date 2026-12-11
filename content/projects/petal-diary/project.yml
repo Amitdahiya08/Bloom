@@ -1,0 +1,51 @@
+slug: petal-diary
+name: Petal Diary
+icon: book-heart
+color: "#e84a8a"
+tagline: A private diary with moods, and your first real web app.
+app: diary
+url_prefix: /diary/
+outcomes:
+  - Run a Django site from the terminal and open it in your browser
+  - Explain how a request travels from the browser to a URL, a view and back as a response
+  - Build web pages with views, URLs and templates that share one look
+  - Design your first database table as a Django model and change it safely with migrations
+  - Build full create, read, update and delete pages with forms, the core of most web apps
+  - Save your work with Git, the way every engineering team does
+skills: [web, data, tools]
+stages:
+  - slug: 01-hello-django
+    name: Hello, Django
+    build_minutes: 15
+    graded: true
+    weights: { web: 3, tools: 1 }
+  - slug: 02-templates
+    name: Templates
+    build_minutes: 20
+    graded: true
+    weights: { web: 3 }
+  - slug: 03-your-first-model
+    name: Your first model
+    build_minutes: 20
+    graded: true
+    weights: { data: 4 }
+  - slug: 04-list-and-detail
+    name: "Read: list and detail pages"
+    build_minutes: 25
+    graded: true
+    weights: { data: 2, web: 2 }
+  - slug: 05-create-with-a-form
+    name: Create with a form
+    build_minutes: 30
+    graded: true
+    weights: { web: 3, data: 1 }
+  - slug: 06-update-and-delete
+    name: Update and delete
+    build_minutes: 25
+    graded: true
+    weights: { web: 2, data: 2 }
+  - slug: 07-save-your-work-with-git
+    name: Save your work with Git
+    build_minutes: 15
+    graded: false
+    weights: { tools: 3 }

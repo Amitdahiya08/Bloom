@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Plant Pal{% endblock %}
+{% block content %}
+<h1>Plant Pal</h1>
+<ul>
+  {% for plant in plants %}
+    {% with last=plant.last_watered %}
+    <li>
+      <strong>{{ plant.name }}</strong> ({{ plant.get_kind_display }}) in {{ plant.room.name }}.
+      Last watered: {% if last %}{{ last|date:"Y-m-d" }}{% else %}never{% endif %}
+    </li>
+    {% endwith %}
+  {% empty %}
+    <li>No plants yet. Add a room and a plant in the admin at /admin/.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

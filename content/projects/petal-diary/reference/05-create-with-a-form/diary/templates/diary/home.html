@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Petal Diary{% endblock %}
+
+{% block content %}
+  <h1>Petal Diary</h1>
+  <p>Today is {{ today|date:"l, j F Y" }}.</p>
+
+  <h2>How are you feeling?</h2>
+  {% if moods %}
+    <ul class="cards">
+      {% for mood in moods %}
+        <li>{{ mood }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No moods yet.</p>
+  {% endif %}
+
+  <h2>My entries</h2>
+  <p><a class="button" href="{% url 'diary:create' %}">Write a new entry</a></p>
+  <ul class="cards">
+    {% for entry in entries %}
+      <li>
+        <a href="{% url 'diary:detail' entry.pk %}">{{ entry.title }}</a>
+        <br><small>{{ entry.get_mood_display }} · {{ entry.created_at|date:"j M Y, H:i" }}</small>
+      </li>
+    {% empty %}
+      <li>No entries yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

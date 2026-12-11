@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ entry.title }}?{% endblock %}
+
+{% block content %}
+  <h1>Delete this entry?</h1>
+  <p>"{{ entry.title }}" will be gone for good.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit">Yes, delete it</button>
+    <a href="{% url 'diary:detail' entry.pk %}">No, keep it</a>
+  </form>
+{% endblock %}

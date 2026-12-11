@@ -1,0 +1,33 @@
+questions:
+  - q: A request arrives with no cookie and no token. Which status code says that most honestly?
+    options:
+      - 401, because the API does not know who is calling
+      - 403, because the caller is not the owner
+      - 404, because nothing exists for anonymous users
+      - 400, because the request is malformed
+    answer: 0
+    why: 401 means "unauthenticated, tell me who you are". 403 is for a caller the API knows but refuses.
+  - q: Meera opens Riya's PUBLIC board with GET, then sends DELETE. With IsOwnerOrReadOnly, what happens?
+    options:
+      - GET 200, DELETE 204
+      - GET 200, DELETE 403
+      - GET 404, DELETE 404
+      - GET 403, DELETE 403
+    answer: 1
+    why: GET is a safe method, so reading is allowed. DELETE is not safe, and Meera is not the owner, so has_object_permission returns False and DRF answers 403.
+  - q: Why does a private board of someone else still answer 404, even though IsOwnerOrReadOnly allows GET for everyone?
+    options:
+      - Because IsOwnerOrReadOnly checks is_public
+      - Because get_queryset never includes it, so DRF cannot find it before any permission is checked
+      - Because tokens hide private boards
+      - It does not, it answers 200
+    answer: 1
+    why: Object permissions run only on objects get_object() finds inside get_queryset. Keeping private boards out of the queryset makes them invisible.
+  - q: Which is a good reason to use tokens instead of session cookies?
+    options:
+      - Tokens never expire
+      - Phone apps and scripts can send a token header on purpose, without a browser's cookie handling
+      - Tokens store the password safely
+      - Tokens make CSRF protection necessary
+    answer: 1
+    why: Browsers send cookies automatically, which suits websites. Apps and scripts add the Authorization header themselves, which suits tokens. Cookies, not tokens, are what make CSRF protection necessary.

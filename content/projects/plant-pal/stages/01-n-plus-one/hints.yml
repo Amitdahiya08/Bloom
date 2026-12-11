@@ -1,0 +1,21 @@
+nudge: The page runs one extra query per plant. Which line in plants/views.py decides what is loaded up front, and which relations does the template touch inside its loop?
+approach: >-
+  Room is a "one" relation of Plant, so add select_related("room") to the query. Waterings are a "many"
+  relation, so add prefetch_related("waterings"). Then make sure the last-watered method only reads
+  self.waterings.all() (which uses the prefetched rows) and picks the newest date in Python with max(...,
+  default=None). In the template, store it once with {% with %} and format it with |date:"Y-m-d".
+almost: |
+  # plants/models.py, inside class Plant
+  def last_watered(self):
+      return max((w.___ for w in self.waterings.___()), default=___)
+
+  # plants/views.py
+  def plant_list(request):
+      plants = Plant.objects.select_related("___").prefetch_related("___")
+      return render(request, "plants/plant_list.html", {"plants": plants})
+
+  {# plants/templates/plants/plant_list.html, inside the loop #}
+  {% with last=plant.last_watered %}
+    {{ plant.name }} in {{ plant.___.name }}.
+    Last watered: {% if last %}{{ last|date:"___" }}{% else %}never{% endif %}
+  {% endwith %}

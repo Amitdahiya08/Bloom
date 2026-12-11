@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Plant Pal{% endblock %}
+{% block content %}
+<h1>Plant Pal</h1>
+<p><a href="{% url 'plants:stats' %}">Room stats</a></p>
+<ul>
+  {% for plant in plants %}
+    {% with last=plant.last_watered %}
+    <li>
+      <strong>{{ plant.name }}</strong> ({{ plant.get_kind_display }}) in {{ plant.room.name }}.
+      Last watered: {% if last %}{{ last|date:"Y-m-d" }}{% else %}never{% endif %}
+      <form method="post" action="{% url 'plants:water' plant.pk %}" style="display:inline">
+        {% csrf_token %}
+        <button type="submit">Water now</button>
+      </form>
+    </li>
+    {% endwith %}
+  {% empty %}
+    <li>No plants yet. Add a room and a plant in the admin at /admin/.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

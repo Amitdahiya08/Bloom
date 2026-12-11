@@ -1,0 +1,16 @@
+/* A soft pink look for every page you build. Change anything you like. */
+:root { --pink: #e84a8a; --pink-soft: #fde7f0; --ink: #3b2a33; --line: #f3c6d8; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff8fb; line-height: 1.6; }
+.topbar { padding: 14px 24px; border-bottom: 1px solid var(--line); background: #fff; }
+.topbar a { color: var(--pink); font-weight: 700; text-decoration: none; }
+.page { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+h1, h2 { color: var(--pink); line-height: 1.2; }
+a { color: var(--pink); }
+code { background: var(--pink-soft); padding: 1px 5px; border-radius: 4px; }
+button, .button, input[type=submit] { background: var(--pink); color: #fff; border: 0; padding: 8px 16px; border-radius: 999px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+input, textarea, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; max-width: 480px; }
+ul.cards { list-style: none; padding: 0; display: grid; gap: 12px; }
+ul.cards li, .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.messages { list-style: none; padding: 10px 14px; background: var(--pink-soft); border-radius: 10px; }
+.errorlist { color: #b3261e; }

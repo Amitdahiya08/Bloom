@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}All my clothes{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:home' %}">&larr; My closet</a></p>
+  <h1>All my clothes</h1>
+
+  <form method="get" class="card">
+    <label>Search <input type="text" name="q" value="{{ query }}" placeholder="dress, tops..."></label>
+    <label>Color <input type="text" name="color" value="{{ color }}" placeholder="pink"></label>
+    <label>Sort
+      <select name="sort">
+        <option value="name" {% if sort == "name" %}selected{% endif %}>Name, A to Z</option>
+        <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+      </select>
+    </label>
+    <button type="submit">Find</button>
+    <a href="{% url 'closet:item_list' %}">Clear</a>
+  </form>
+
+  <ul class="cards">
+    {% for item in page_obj %}
+      <li>{{ item.name }} <small>· {{ item.color }} · {{ item.category.name }}</small></li>
+    {% empty %}
+      <li>No items match.</li>
+    {% endfor %}
+  </ul>
+
+  <p>
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&color={{ color|urlencode }}&sort={{ sort }}">&larr; Previous</a>
+    {% endif %}
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&color={{ color|urlencode }}&sort={{ sort }}">Next &rarr;</a>
+    {% endif %}
+  </p>
+{% endblock %}

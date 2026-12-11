@@ -1,0 +1,25 @@
+nudge: 'Read one of your views and label each line: is it HTTP, checking input, a business rule, or building JSON? Which file should each label live in?'
+approach: >-
+  Move drink_to_dict and order_to_dict into serializers.py. Create ValidationFailed in validation.py,
+  then move read_json, the drink checks (as validate_drink) and the order checks (as validate_order)
+  there, raising instead of returning errors. Put place_order with transaction.atomic, plus small
+  create/update/delete/page services, in services.py. A json_endpoint decorator in api.py handles
+  CSRF, 405s and turns ValidationFailed into a 400, so each view is just a few calls.
+almost: |
+  # boba/views.py
+  @json_endpoint(["POST"])
+  def order_list(request: HttpRequest) -> JsonResponse:
+      cleaned = validate_order(___)
+      order = services.place_order(cleaned["customer_name"], ___)
+      return JsonResponse(___, status=201)
+
+
+  # boba/services.py
+  @transaction.atomic
+  def place_order(customer_name: str, items: list[dict]) -> Order:
+      order = Order.objects.create(customer_name=customer_name)
+      for item in items:
+          OrderItem.objects.create(order=order, drink=___, quantity=___, unit_price=___)
+      order.total = ___
+      order.save(update_fields=["total"])
+      return order

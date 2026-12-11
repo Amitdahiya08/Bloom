@@ -1,0 +1,33 @@
+questions:
+  - q: In cache-aside, what happens on a cache miss?
+    options:
+      - The request fails with an error
+      - The code asks the database, stores the answer in the cache, and returns it
+      - The cache asks the database by itself
+      - The user is shown an empty page until the cache fills
+    answer: 1
+    why: On a miss, your code does the real work once and stores the result, so the next reads are hits.
+  - q: You cache the stats for 60 seconds and delete the key whenever water_plant() runs. Someone adds a watering in the admin. What happens?
+    options:
+      - The stats update immediately
+      - The stats may stay old for up to 60 seconds, because the admin does not call water_plant()
+      - The cache crashes
+      - The admin refuses to save
+    answer: 1
+    why: Only writes that go through your invalidation clear the key. The timeout is the safety net that fixes other writes eventually.
+  - q: Your site runs 4 server processes, each with LocMemCache. Process 1 handles a watering and deletes the key. What do the other three do?
+    options:
+      - They also lose the key, because the cache is shared
+      - They keep serving their own old copy until it expires
+      - They crash
+      - They ask process 1 for the new stats
+    answer: 1
+    why: Local-memory caches live inside each process. Deleting a key in one process does not touch the others, which is why production uses a shared cache like Redis.
+  - q: Why compare cache.get(key) with "is None" rather than "if not stats"?
+    options:
+      - It is faster
+      - An empty list is a valid cached answer; "if not stats" would treat it as a miss and query every time
+      - cache.get never returns None
+      - Django requires it
+    answer: 1
+    why: cache.get returns None on a miss. A cached empty list is falsy but still a hit, so "if not" would skip the cache for empty results.

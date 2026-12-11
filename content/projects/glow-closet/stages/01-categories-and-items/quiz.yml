@@ -1,0 +1,25 @@
+questions:
+  - q: Every item belongs to one category, and a category has many items. Where does the foreign key column go?
+    options:
+      - In the Category table, as a list of item ids
+      - In the Item table, as one category id per item
+      - In a third table that joins them
+      - In both tables, so each side can find the other
+    answer: 1
+    why: The foreign key lives on the "many" side. Each item stores exactly one category id; a single cell cannot hold a list.
+  - q: Item.category has related_name="items". What does shoes.items.all() give you?
+    options:
+      - Every item in the database
+      - The category that the shoes belong to
+      - Every item whose category is shoes
+      - An error, because Category has no field called items
+    answer: 2
+    why: related_name names the way back from the category to its items. Django adds it to Category for you, even though you never wrote an items field there.
+  - q: You delete the Shoes category, which still has three pairs of shoes in it. With on_delete=models.PROTECT, what happens?
+    options:
+      - The category and all three shoes are deleted
+      - The category is deleted and the shoes keep a broken link
+      - Django refuses and raises ProtectedError, so nothing is deleted
+      - The shoes move to a category called "Uncategorized"
+    answer: 2
+    why: PROTECT blocks the delete while any item still points at the category. CASCADE is the option that would delete the shoes too.

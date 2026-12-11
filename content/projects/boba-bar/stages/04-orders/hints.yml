@@ -1,0 +1,22 @@
+nudge: Which of the numbers in the order request can you trust, and where does the real price of a drink live?
+approach: >-
+  Validate first: check_item turns one raw line into (drink, quantity) or an error sentence;
+  check_order collects the clean lines and an errors dict. If there are errors, answer 400 and
+  stop. Otherwise, inside transaction.atomic(), create the Order, then one OrderItem per line with
+  unit_price=drink.price, then set order.total from those prices and save it. Answer 201 with
+  order_to_dict(order).
+almost: |
+  def create_order(request: HttpRequest) -> JsonResponse:
+      data = read_json(request)
+      if data is None:
+          return error_response("The request body must be a JSON object.")
+      lines, errors = check_order(data)
+      if errors:
+          return error_response("Some fields need fixing.", ___)
+      with transaction.___():
+          order = Order.objects.create(customer_name=___)
+          for drink, quantity in lines:
+              OrderItem.objects.create(order=order, drink=drink, quantity=quantity, unit_price=___)
+          order.total = sum(___ for drink, quantity in lines)
+          order.save(update_fields=["total"])
+      return JsonResponse(order_to_dict(order), status=___)

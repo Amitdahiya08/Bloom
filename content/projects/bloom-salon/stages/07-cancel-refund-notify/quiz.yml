@@ -1,0 +1,33 @@
+questions:
+  - q: Why send the cancellation email with transaction.on_commit instead of calling send_mail inside the atomic block?
+    options:
+      - on_commit sends emails faster
+      - If the transaction rolls back after the email is sent, the customer is told something that never happened; on_commit only runs after a successful commit
+      - send_mail does not work inside transactions
+      - on_commit retries failed emails
+    answer: 1
+    why: An email cannot be unsent. Waiting for the commit guarantees the email describes data that was really saved.
+  - q: In cancel_booking, why call gateway.refund before the atomic block that marks things refunded and cancelled?
+    options:
+      - The gateway requires it
+      - If the refund fails, nothing in the database has changed yet, so the booking is still intact and the customer can try again
+      - It is faster
+      - Refunds cannot be made inside Python functions
+    answer: 1
+    why: Doing the risky outside call first, then recording its result in one transaction, means a failure leaves no half-cancelled booking.
+  - q: Your test uses Django's TestCase and on_commit. Why does the email never appear in mail.outbox by itself?
+    options:
+      - TestCase disables email
+      - TestCase wraps each test in a transaction that is rolled back, so it never commits and on_commit functions never run; captureOnCommitCallbacks(execute=True) runs them
+      - mail.outbox only works in production
+      - on_commit only works with Postgres
+    answer: 1
+    why: No commit, no on-commit callbacks. captureOnCommitCallbacks collects them and can run them as if the commit happened.
+  - q: Which email backend should your tests use?
+    options:
+      - SMTP, so real emails are checked
+      - The locmem backend, which keeps emails in django.core.mail.outbox (Django's test runner switches to it automatically)
+      - The console backend
+      - No backend, tests should not send emails
+    answer: 1
+    why: Tests must not send real emails or depend on the network. locmem keeps them in a list the test can inspect.

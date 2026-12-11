@@ -1,0 +1,37 @@
+nudge: Look at every line of item_list and clean_items and ask "is this about the web page, or about the closet's rules?" Which file is for the rules?
+approach: >-
+  Create closet/services.py. Move the laundry/color/search/sort code from item_list into
+  filter_items(color="", query="", sort="name"), keeping the SORT_ORDERS allowlist next to it, and return the
+  ordered QuerySet. Move the outfit rules from clean_items into outfit_problems(items), which returns a list of
+  messages (empty when all is well). Then make item_list read color, q and sort from request.GET, call
+  services.filter_items(color=..., query=..., sort=...), paginate and render. Make clean_items call
+  outfit_problems and raise forms.ValidationError(problems) if the list is not empty. Remove imports you no
+  longer use (Q, Item) from views.py.
+almost: |
+  # closet/services.py
+  def filter_items(color: str = "", query: str = "", sort: str = "name") -> QuerySet[Item]:
+      items = Item.objects.exclude(___)
+      if color:
+          items = ___
+      if query:
+          items = ___
+      return items.order_by(*SORT_ORDERS.get(sort, SORT_ORDERS["name"]))
+
+  def outfit_problems(items: Iterable[Item]) -> list[str]:
+      items = list(items)
+      problems = []
+      if len(items) < 2:
+          problems.append("An outfit needs at least two items.")
+      for item in items:
+          if ___:
+              problems.append(f"{item.name} is in the laundry.")
+      return ___
+
+  # closet/views.py
+  def item_list(request):
+      color = request.GET.get("color", "").strip()
+      query = ___
+      sort = ___
+      items = services.filter_items(color=color, query=query, sort=sort)
+      page_obj = Paginator(items, ITEMS_PER_PAGE).get_page(request.GET.get("page"))
+      return render(request, "closet/item_list.html", {...})

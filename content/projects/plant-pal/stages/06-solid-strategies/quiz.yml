@@ -1,0 +1,33 @@
+questions:
+  - q: A Cactus subclass of Plant raises NotImplementedError in mist(), and a loop that mists all plants crashes. Which principle is broken?
+    options:
+      - Single Responsibility
+      - Liskov Substitution
+      - DRY
+      - Open/Closed only
+    answer: 1
+    why: Code that works with Plant should work with any subclass. Cactus breaks the parent's promise, so it cannot stand in for a Plant.
+  - q: What does Interface Segregation recommend?
+    options:
+      - One big interface so every class looks the same
+      - Small, focused interfaces, so no class has to implement methods it does not need
+      - Never use interfaces in Python
+      - Put every interface in its own app
+    answer: 1
+    why: Fat interfaces force classes into fake or exploding methods. Small ones let each class sign up only for what it really does, and are easy to fake in tests.
+  - q: In the Strategy pattern, what does the calling code know about the strategy?
+    options:
+      - Its exact class, so it can add if/elif branches
+      - Only the shared interface (the method it calls)
+      - Nothing; strategies run on their own
+      - The database table behind it
+    answer: 1
+    why: The caller depends only on the interface. That is why strategies can be swapped, and new ones added, without changing the caller.
+  - q: Why does create_water_reminders take schedule_for as a parameter with a default?
+    options:
+      - Python requires defaults on every parameter
+      - Production uses the real schedules, while tests (or other callers) can pass different ones without editing the function
+      - It makes the query faster
+      - So the command can be deleted
+    answer: 1
+    why: Injecting the dependency with a sensible default keeps normal use simple and lets tests swap in fakes. That is Dependency Inversion in practice.

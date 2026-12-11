@@ -1,0 +1,22 @@
+nudge: The home page needs your entries, and the detail page needs one entry. Which line of the ORM gives you each, and how does the detail view learn which entry was asked for?
+approach: >-
+  In the home view, add Entry.objects.order_by("-created_at") to the context as "entries" and loop over
+  it in home.html. Add path("<int:pk>/", views.entry_detail, name="detail") to diary/urls.py. Write
+  entry_detail(request, pk) that fetches the entry with get_object_or_404 and renders a detail template
+  that shows title, get_mood_display and body. Link each title on the home page with
+  {% url 'diary:detail' entry.pk %}.
+almost: |
+  # diary/views.py
+  def entry_detail(request: HttpRequest, pk: int) -> HttpResponse:
+      entry = ___(Entry, pk=___)
+      return render(request, "diary/___.html", {"entry": entry})
+
+  # diary/urls.py
+  path("<int:___>/", views.entry_detail, name="___"),
+
+  {# diary/templates/diary/home.html #}
+  {% for entry in ___ %}
+    <li><a href="{% url '___' entry.pk %}">{{ entry.title }}</a></li>
+  {% empty %}
+    <li>No entries yet.</li>
+  {% endfor %}

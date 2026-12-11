@@ -1,0 +1,24 @@
+nudge: One URL, two methods. In your view, how can you tell a GET (show the empty form) from a POST (save what was typed)?
+approach: >-
+  Create diary/forms.py with EntryForm(forms.ModelForm) and a Meta naming model = Entry and the three
+  fields. Add path("new/", views.entry_create, name="create"). In entry_create, if request.method is
+  "POST", build EntryForm(request.POST); when it is valid, save it and redirect to diary:detail with the
+  new entry's pk. Otherwise (a GET), build an empty EntryForm(). Either way the last line renders the
+  form template. The template needs <form method="post">, {% csrf_token %} and {{ form.as_p }}.
+almost: |
+  # diary/forms.py
+  class EntryForm(forms.ModelForm):
+      class Meta:
+          model = ___
+          fields = ["___", "___", "___"]
+
+  # diary/views.py
+  def entry_create(request: HttpRequest) -> HttpResponse:
+      if request.method == "___":
+          form = EntryForm(___)
+          if form.___():
+              entry = form.___()
+              return redirect("diary:___", pk=entry.pk)
+      else:
+          form = EntryForm()
+      return render(request, "diary/entry_form.html", {"form": form})

@@ -1,0 +1,29 @@
+questions:
+  - q: A page lists 50 plants and shows each plant's room with plant.room.name. With no optimisation, how many queries run?
+    options: ["1", "2", "51", "100"]
+    answer: 2
+    why: One query loads the 50 plants, then each plant.room.name asks for its room separately, so 1 + 50 = 51. That is the N+1 problem.
+  - q: Each plant has many waterings. Which call loads all of them efficiently for a list of plants?
+    options:
+      - select_related("waterings")
+      - prefetch_related("waterings")
+      - Plant.objects.all() is already enough
+      - waterings.first() inside the loop
+    answer: 1
+    why: Waterings are a "many" relation (a reverse ForeignKey), so prefetch_related loads them all in one extra query. select_related only follows "one" relations with a JOIN.
+  - q: You prefetched waterings, but the query count still grows with every plant. What is the most likely cause?
+    options:
+      - The database needs an index
+      - The template calls plant.waterings.order_by("-watered_on").first()
+      - prefetch_related only works in the admin
+      - You forgot to run migrate
+    answer: 1
+    why: A prefetch fills .all() only. order_by(), filter() or first() on the relation is a new question, so Django sends a new query per plant.
+  - q: How do you make sure an N+1 fix stays fixed?
+    options:
+      - Add a comment above the query
+      - A test with assertNumQueries around the page request
+      - Turn DEBUG off
+      - Use print() to show the query count
+    answer: 1
+    why: assertNumQueries fails the test as soon as the page runs a different number of queries, so a future change that brings N+1 back goes red immediately.

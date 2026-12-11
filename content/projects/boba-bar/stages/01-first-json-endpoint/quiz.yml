@@ -1,0 +1,28 @@
+questions:
+- q: The boba phone app asks your server for the menu. What should your view send back?
+  options:
+  - JSON data with each drink's name, price and availability
+  - An HTML page with the menu styled nicely
+  - A Python dict object, sent as it is
+  - The template file, so the app can render it
+  answer: 0
+  why: An API answers with data the app can read, and JSON is the shared text format. A Python dict only exists
+    inside Python; JsonResponse turns it into JSON text.
+- q: Which of these is valid JSON?
+  options:
+  - '{''name'': ''Taro'', ''hot'': False}'
+  - '{"name": "Taro", "hot": None}'
+  - '{"name": "Taro", "hot": false}'
+  - '{name: "Taro", hot: false}'
+  answer: 2
+  why: JSON needs double quotes around every key and text value, and writes booleans as true/false and nothing as
+    null.
+- q: 'Why does the menu endpoint return {"drinks": [...]} instead of a bare list?'
+  options:
+  - JSON cannot hold lists at the top level
+  - It leaves room to add fields like "count" later, and JsonResponse expects a dict by default
+  - It is faster to send
+  - Browsers cannot display lists
+  answer: 1
+  why: JSON can hold a top-level list, but wrapping it lets the response grow without breaking clients, and JsonResponse
+    only accepts non-dicts with safe=False.

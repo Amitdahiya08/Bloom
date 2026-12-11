@@ -1,0 +1,33 @@
+questions:
+  - q: After a diary entry is saved, why does the view redirect instead of rendering a "Saved!" page straight away?
+    options:
+      - Redirects are faster than templates
+      - Because render() cannot be used after a POST
+      - To hide the entry's id from the user
+      - So pressing refresh repeats a harmless GET instead of sending the form again and saving a duplicate
+    answer: 3
+    why: This is Post/Redirect/Get. The browser's last request becomes a GET, so refreshing never re-submits the POST.
+  - q: What does {% csrf_token %} protect against?
+    options:
+      - Another website secretly making your browser submit a form to your site
+      - Passwords being stored in plain text
+      - Someone guessing the URL /diary/new/
+      - Slow database queries
+    answer: 0
+    why: CSRF (cross-site request forgery) is a forged request from another site. The token is a secret only your own pages know, so forged POSTs are rejected with 403.
+  - q: The browser already marks the title box as required. Should the server still check the title?
+    options:
+      - No, the browser check is enough
+      - Only if the user is logged in
+      - Yes, anyone can send any data straight to the URL without your page, so the server must validate
+      - No, the database will fix it later
+    answer: 2
+    why: Browser checks are a convenience for honest users. The server is the only place you control, so form.is_valid() always runs there.
+  - q: In the create view, a POST arrives with an empty title. What should happen?
+    options:
+      - form.save() runs and stores an empty title
+      - The view renders the same form again, showing its errors, with status 200
+      - The view redirects to the home page
+      - Django returns 500
+    answer: 1
+    why: When is_valid() is False, the view falls through to render the bound form, which now carries its error messages and what she typed.

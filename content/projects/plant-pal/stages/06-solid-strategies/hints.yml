@@ -1,0 +1,43 @@
+nudge: What is the one question every watering schedule must answer, and what should every schedule answer for a plant that was never watered?
+approach: >-
+  In plants/schedules.py, an ABC called WateringSchedule declares next_watering(last_watered, today)
+  as its only abstract method. EveryNDays and SeasonalSchedule subclass it; both return today for None,
+  and otherwise last_watered plus a number of days (SeasonalSchedule picks winter_days when
+  last_watered.month is 11, 12, 1 or 2). A SCHEDULES dict maps kinds to instances and schedule_for(kind)
+  returns from it. In services.py, create_water_reminders gains schedule_for=default_schedule_for and
+  compares schedule_for(plant.kind).next_watering(plant.last_watered(), today) with today.
+almost: |
+  # plants/schedules.py
+  class WateringSchedule(ABC):
+      @___
+      def next_watering(self, last_watered: date | None, today: date) -> date:
+          """The day the plant needs water next. Never watered means today."""
+
+  class EveryNDays(WateringSchedule):
+      def __init__(self, days: int) -> None:
+          self.days = days
+
+      def next_watering(self, last_watered, today):
+          if last_watered is None:
+              return ___
+          return last_watered + timedelta(days=___)
+
+  class SeasonalSchedule(WateringSchedule):
+      def __init__(self, summer_days: int, winter_days: int) -> None:
+          ...
+
+      def next_watering(self, last_watered, today):
+          ...  # same promise for None; winter months are 11, 12, 1, 2
+
+  SCHEDULES = {"fern": EveryNDays(3), "tropical": EveryNDays(7), "succulent": ___}
+
+  def schedule_for(kind: str) -> WateringSchedule:
+      return SCHEDULES[kind]
+
+  # plants/services.py
+  def create_water_reminders(today, schedule_for=default_schedule_for):
+      for plant in Plant.objects.prefetch_related("waterings"):
+          due = ___(plant.kind).next_watering(plant.last_watered(), today)
+          if due > today:
+              continue
+          ...

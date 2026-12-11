@@ -1,0 +1,25 @@
+questions:
+  - q: After you log in, how does Django know it is still you on the next page?
+    options:
+      - The browser sends your username and password again with every request
+      - The browser sends a sessionid cookie, and Django looks up the session it points to
+      - Django remembers your computer's IP address
+      - The URL of every page contains your user id
+    answer: 1
+    why: Login creates a session on the server. The browser only holds a random key to it in the sessionid cookie and sends it with each request.
+  - q: Why does Django store a salted hash instead of the password itself?
+    options:
+      - Hashes take less space in the database
+      - So the site can email you your password if you forget it
+      - If the database leaks, attackers still cannot read the passwords, and equal passwords do not look equal
+      - Because SQLite cannot store special characters
+    answer: 2
+    why: A hash is one-way, and the random salt makes two equal passwords produce different hashes. A leaked database then reveals no passwords directly.
+  - q: What does @login_required do when a signed-out visitor opens the page?
+    options:
+      - Shows a 404 page
+      - Redirects to the login page, remembering the page in ?next=
+      - Shows the page with empty data
+      - Logs the visitor in as a guest
+    answer: 1
+    why: The decorator answers with a 302 redirect to LOGIN_URL (/accounts/login/ by default) and adds next=, so the visitor returns to the page after logging in.

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}My outfits{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'closet:home' %}">&larr; My closet</a></p>
+  <h1>My outfits</h1>
+  <p><a class="button" href="{% url 'closet:outfit_create' %}">Plan a new outfit</a></p>
+  <ul class="cards">
+    {% for outfit in outfits %}
+      <li>
+        <a href="{% url 'closet:outfit_detail' outfit.pk %}">{{ outfit.name }}</a>
+        <br><small>{% for item in outfit.items.all %}{{ item.name }}{% if not forloop.last %} + {% endif %}{% endfor %}</small>
+      </li>
+    {% empty %}
+      <li>No outfits yet. Plan your first one!</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

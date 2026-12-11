@@ -1,0 +1,31 @@
+nudge: If your code sends the email and the database save fails a moment later, what does the customer believe? Which Django function waits for the commit?
+approach: >-
+  Add EMAIL_BACKEND (console) and DEFAULT_FROM_EMAIL to settings. notifications.py holds one
+  send_mail function per message. In the payment success atomic block, register
+  transaction.on_commit(lambda: notifications.send_booking_confirmed(booking)). cancel_booking applies
+  the policy (held: nothing to refund; confirmed: refund the paid payment if starts_at - now >= 24
+  hours, else BookingNotCancellable; anything else: BookingNotCancellable), calls gateway.refund
+  outside any transaction, then inside atomic() moves the payment to refunded, cancels the booking and
+  registers the cancellation email with on_commit. A cancel @action maps BookingNotCancellable to 409.
+almost: |
+  def cancel_booking(*, booking, gateway: PaymentGateway, clock: Clock = SYSTEM_CLOCK) -> Booking:
+      payment = payment_to_refund(booking, now=clock.now())   # None for a hold, or raises
+      if payment:
+          gateway.___(charge_id=payment.charge_id, amount=payment.amount)
+      with transaction.atomic():
+          if payment:
+              payment.move_to(Payment.Status.___)
+          booking.status = Booking.Status.___
+          booking.save(update_fields=["status"])
+          transaction.___(lambda: notifications.send_booking_cancelled(booking))
+      return booking
+
+
+  def payment_to_refund(booking, *, now):
+      if booking.status == Booking.Status.HELD:
+          return None
+      if booking.status != Booking.Status.CONFIRMED:
+          raise BookingNotCancellable(f"This booking is already {booking.status}.")
+      if booking.slot.starts_at - now < ___:
+          raise BookingNotCancellable("...")
+      return booking.payments.filter(status=Payment.Status.___).first()
