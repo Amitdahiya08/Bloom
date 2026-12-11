@@ -24,6 +24,9 @@ skills:
   - { key: testing, label: Testing }
   - { key: design, label: System design }
   - { key: tools, label: Git & tools }
+  # Midnight Bloom (ultimate) skills; they count only toward the ultimate meter.
+  - { key: infra, label: "Infra: queues, caches & streams" }
+  - { key: ai, label: AI & agents }
 
 # Tiers are salary-readiness milestones. A tier is reached when every project in
 # it is complete. Copy is honest: readiness to interview, not a promise of an offer.
@@ -60,6 +63,35 @@ tiers:
       decision. Go get that offer.
     next_teaser: ""
     projects: [bloom-salon]
+
+  # The secret level (docs/ULTIMATE.md). Never shown before tier-3 is reached.
+  - key: ultimate
+    order: 4
+    ultimate: true
+    name: Standout Engineer
+    package: "15+ LPA"
+    headline: Your resume now has projects that make interviewers lean in.
+    unlocked_message: >-
+      A fintech ledger on Kafka and Redis, an AI agent harness with LangChain, and a real-time
+      platform with Celery, WebSockets, Docker and CI. Most candidates list frameworks. You can
+      open the file where you used each one and explain why. Put these at the top of your resume
+      and aim high: 15+ LPA roles are now a fair target.
+    next_teaser: ""
+    projects: [petal-pay, muse-ai, spotlight]
+
+ultimate:
+  name: Midnight Bloom
+  tagline: The secret level. Three projects that make your resume impossible to ignore.
+  reveal: >-
+    You finished Bloom. Every page, every API, a booking system that never double-books. But
+    there was always one more level, hidden for the engineers who made it this far. Welcome to
+    Midnight Bloom: Kafka, Redis, AI agents, real-time systems. The projects interviewers ask
+    about first.
+  levels:
+    - { key: moonflower, title: Moonflower, at: 0, line: "You opened the secret level. Few people ever see it." }
+    - { key: starlight, title: Starlight, at: 35, line: "Streams, caches and agents: you speak the language of senior engineers." }
+    - { key: supernova, title: Supernova, at: 70, line: "Your resume now has projects most candidates only read about." }
+    - { key: midnight-bloom, title: Midnight Bloom, at: 100, line: "Every standout project shipped. Go get the offer you deserve." }
 
 # Shown on the "Your promise" page from day one: what the whole journey makes
 # you capable of, without saying how long it is.

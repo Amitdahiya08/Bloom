@@ -1,0 +1,29 @@
+nudge: What is the smallest interface a rule needs so that the engine can run any rule without knowing what it checks?
+approach: >-
+  A frozen TransferAttempt dataclass (source, destination, amount, now). Each rule class has a code
+  attribute and violated(attempt) -> bool, with its limits as __init__ defaults. FraudEngine(rules).check
+  loops and returns rule.code for the first violation, else None. transfer() gains fraud=None and
+  now=None, builds the attempt with now or timezone.now(), and raises TransferBlocked(code) before
+  post_journal. The view maps TransferBlocked to 403 with {"error", "rule"}.
+almost: |
+  class NewWalletRule:
+      code = "___"
+
+      def __init__(self, limit: int = 500_000, min_age: timedelta = timedelta(days=1)) -> None:
+          self.limit = limit
+          self.min_age = min_age
+
+      def violated(self, attempt: TransferAttempt) -> bool:
+          is_new = attempt.___ - attempt.source.created_at < self.min_age
+          return is_new and attempt.amount > ___
+
+
+  class FraudEngine:
+      def __init__(self, rules: list[FraudRule]) -> None:
+          self.rules = rules
+
+      def check(self, attempt: TransferAttempt) -> str | None:
+          for rule in self.rules:
+              if rule.violated(attempt):
+                  return ___
+          return None

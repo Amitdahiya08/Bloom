@@ -25,8 +25,12 @@ _spec.loader.exec_module(content_check)
 
 def test_fixture_loads_cleanly(content_dir: Path):
     c = load_content(content_dir)
-    assert c.errors == {}
-    assert [p.slug for p in c.ordered] == ["alpha-app", "beta-app", "gamma-app"]
+    assert c.errors == {} and c.dsa_errors == [] and len(c.dsa) == 6
+    assert [p.slug for p in c.ordered] == ["alpha-app", "beta-app", "gamma-app", "omega-pay", "sigma-ai"]
+    assert [p.slug for p in c.classic] == ["alpha-app", "beta-app", "gamma-app"]
+    assert [p.slug for p in c.ultimate] == ["omega-pay", "sigma-ai"] and c.missing == ["zeta-live"]
+    assert c.projects["omega-pay"].dependencies == ["fakeredis>=2.26,<3", "redis>=5.2,<7"]
+    assert c.projects["alpha-app"].dependencies == []
     alpha = c.projects["alpha-app"]
     assert [s.slug for s in alpha.stages] == ["01-hello", "02-tidy", "03-git"]
     s1 = alpha.stages[0]
@@ -42,7 +46,11 @@ def test_fixture_loads_cleanly(content_dir: Path):
 
 def test_real_journey_loads():
     c = load_content(ROOT / "content", only=[])
-    assert [t.key for t in c.journey.tiers] == ["tier-1", "tier-2", "tier-3"]
+    assert [t.key for t in c.journey.classic_tiers] == ["tier-1", "tier-2", "tier-3"]
+    assert c.journey.ultimate_tier.key == "ultimate" and c.journey.ultimate_tier.ultimate
+    assert c.journey.ultimate.name == "Midnight Bloom"
+    assert [lv.key for lv in c.journey.ultimate.levels] == ["moonflower", "starlight", "supernova", "midnight-bloom"]
+    assert c.journey.ultimate_order == ["petal-pay", "muse-ai", "spotlight"]
     assert c.journey.levels[0].at == 0
 
 

@@ -1,0 +1,33 @@
+questions:
+  - q: Why can two "send ₹800" requests both succeed when the code reads the balance, checks it in Python, then saves?
+    options:
+      - Python is too slow
+      - Both can read the old balance before either writes, so both checks pass
+      - Django caches the balance between requests
+      - Because the amounts are integers
+    answer: 1
+    why: The gap between the read and the write is the race. Both requests see ₹1,000 and both decide there is enough.
+  - q: What does Wallet.objects.filter(pk=1).update(balance=F("balance") - 500) send to the database?
+    options:
+      - A SELECT, then an UPDATE with the new number computed in Python
+      - One UPDATE that subtracts 500 from whatever the balance is at that moment
+      - A DELETE and an INSERT
+      - Nothing until save() is called
+    answer: 1
+    why: F() builds "SET balance = balance - 500" in SQL, so the database reads and writes in one step.
+  - q: The CheckConstraint refuses the update and Django raises IntegrityError inside post_journal. What happens to the journal and entries created just before?
+    options:
+      - They stay, and reconciliation fixes them later
+      - They roll back with the failed update, because everything ran inside one transaction.atomic block
+      - Only the entries roll back
+      - Django deletes them with a signal
+    answer: 1
+    why: transaction.atomic makes the journal, the entries and the balance updates one unit. One failure undoes all of them.
+  - q: Why update the two wallets of a transfer in wallet-id order?
+    options:
+      - It makes the SQL shorter
+      - So two transfers between the same wallets never wait on each other in a circle (a deadlock)
+      - SQLite requires it
+      - So the larger amount is processed first
+    answer: 1
+    why: If every transaction takes locks in the same order, no two can each hold what the other is waiting for.

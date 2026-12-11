@@ -1,0 +1,24 @@
+nudge: The socket and the sender never meet. What name do both of them agree on, so a message sent to it reaches the socket?
+approach: >-
+  live.group_for(handle) returns "creator.<handle>". LiveConsumer.connect stores that group on self, calls
+  channel_layer.group_add(group, self.channel_name) and accept(); disconnect calls group_discard; live_event
+  sends event["payload"] with send_json. live.push sends {"type": "live.event", "payload": ...} with
+  async_to_sync(get_channel_layer().group_send). studio/asgi.py builds a ProtocolTypeRouter after
+  get_asgi_application(). record_event and notify_followers call live.push.
+almost: |
+  class LiveConsumer(AsyncJsonWebsocketConsumer):
+      async def connect(self) -> None:
+          self.group = group_for(self.scope["url_route"]["kwargs"]["___"])
+          await self.channel_layer.group_add(self.group, self.___)
+          await self.accept()
+
+      async def disconnect(self, code: int) -> None:
+          await self.channel_layer.___(self.group, self.channel_name)
+
+      async def ___(self, event: dict) -> None:
+          await self.send_json(event["payload"])
+
+
+  def push(handle: str, payload: dict) -> None:
+      layer = get_channel_layer()
+      async_to_sync(layer.group_send)(group_for(handle), {"type": "___", "payload": payload})

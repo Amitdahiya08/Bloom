@@ -1,0 +1,29 @@
+questions:
+  - q: Muse answered your first question. Why will it not remember it in the next call unless your code helps?
+    options:
+      - The model deletes old answers to save space
+      - Each call to a model is independent; a conversation only works when your code sends the earlier messages again
+      - Ollama clears its memory every minute
+      - Temperature 0 turns memory off
+    answer: 1
+    why: Models are stateless between calls. Chat apps re-send the history (within the context window) on every call.
+  - q: You want a study assistant to give steady, factual answers. Which temperature fits best?
+    options: ["0.2", "1.5", "2.0", Temperature does not affect answers]
+    answer: 0
+    why: Low temperature makes the model pick the most likely tokens, so answers are consistent. High values add variety and drift.
+  - q: Why does Muse's code call get_chat_model() instead of creating ChatOllama() in each view?
+    options:
+      - ChatOllama cannot be created inside a view
+      - So the model can be swapped (fake in tests, Ollama for real) by changing one setting, without touching business code
+      - It makes the model faster
+      - LangChain requires a factory function
+    answer: 1
+    why: That is Dependency Inversion. Views depend on the BaseChatModel interface; one function picks the class.
+  - q: What is a token?
+    options:
+      - Exactly one word
+      - Exactly one character
+      - A chunk of text from the model's vocabulary, often a short word or part of a longer one
+      - A password for the API
+    answer: 2
+    why: Tokenizers split text into subword pieces. In English one token is about 4 characters on average.

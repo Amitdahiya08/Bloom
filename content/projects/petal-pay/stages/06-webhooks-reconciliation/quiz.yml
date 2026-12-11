@@ -1,0 +1,33 @@
+questions:
+  - q: Why can't an attacker forge a valid X-Petal-Signature?
+    options:
+      - The URL is secret
+      - The HMAC can only be computed with the shared secret, which the attacker does not have
+      - HTTPS hides the body
+      - The signature is the user's password
+    answer: 1
+    why: Without the secret, no one can produce the HMAC that matches a given timestamp and body.
+  - q: An attacker records a genuine webhook and sends it again two days later. What stops it?
+    options:
+      - Nothing
+      - The signed timestamp is two days old, outside the 5-minute window, so it is rejected
+      - The HMAC expires automatically
+      - Kafka drops it
+    answer: 1
+    why: The timestamp is part of the signed message, so it cannot be changed, and old messages are refused.
+  - q: The provider sends the same payment.captured webhook twice within a minute. What does Petal Pay do?
+    options:
+      - Credits the wallet twice
+      - Answers 400 to the second one
+      - Finds a journal with that payment id as its unique reference, answers 200 "duplicate", credits nothing
+      - Deletes the first journal
+    answer: 2
+    why: Providers retry until they get 2xx, so duplicates are normal. A unique reference makes the credit happen once, and 200 stops the retries.
+  - q: Reconciliation finds a wallet whose cached balance differs from its entries. What should the job do?
+    options:
+      - Quietly set the balance to the sum of entries
+      - Report it and exit with an error so a person investigates the cause
+      - Delete the wallet's entries
+      - Ignore it if the difference is small
+    answer: 1
+    why: Drift means a bug or a manual change somewhere. Auto-fixing hides it; reporting gets it found and fixed properly.

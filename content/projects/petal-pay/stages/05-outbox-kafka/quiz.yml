@@ -1,0 +1,33 @@
+questions:
+  - q: The service commits a transfer, then publishes to Kafka, and crashes in between. What goes wrong?
+    options:
+      - Nothing, Kafka retries on its own
+      - The money moved but no event was published, so notifications and analytics never hear about it
+      - The transfer is rolled back
+      - The event is published twice
+    answer: 1
+    why: The database and Kafka do not share a transaction. That gap is the dual-write problem the outbox closes.
+  - q: Why does the relay set published_at only after bus.publish() returns?
+    options:
+      - It is faster
+      - So a crash or a failed publish leaves the event unpublished, and the next run sends it (never lost, maybe repeated)
+      - Kafka requires it
+      - So the event can be edited first
+    answer: 1
+    why: Marking first would lose the event if the publish then failed. Marking after gives at-least-once delivery.
+  - q: All events for wallet 7 use the key "7". What does that give you in Kafka?
+    options:
+      - Encryption
+      - They land in the same partition, so consumers see them in order
+      - They are delivered exactly once
+      - They skip the consumer group
+    answer: 1
+    why: Kafka orders messages within a partition, and the key picks the partition.
+  - q: Why does KafkaBus create its KafkaProducer on the first publish instead of in __init__?
+    options:
+      - Producers are expensive to garbage collect
+      - Creating a producer connects to a broker; doing it lazily means the app, tests and settings work with no Kafka running
+      - kafka-python forbids it
+      - To change the topic later
+    answer: 1
+    why: Without a broker, creating a KafkaProducer waits and then fails. Lazy creation means only a real publish needs Kafka.

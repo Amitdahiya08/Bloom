@@ -1,0 +1,23 @@
+nudge: What has to happen to a note once (before any question), and what has to happen for every question?
+approach: >-
+  Once: chunk_text splits the note body into overlapping word windows; build_index wraps each chunk in a
+  Document with note_id and title metadata and adds them to an InMemoryVectorStore built on
+  get_embeddings(). Per question: retrieve calls similarity_search_with_score and keeps documents at or
+  above MIN_SCORE; format_context numbers them; RAG_PROMPT turns context and question into messages; the
+  model answers; citations dedupes the notes. answer_question ties it together and the ask view returns
+  reply and citations.
+almost: |
+  def chunk_text(text: str, *, max_words: int = 80, overlap: int = 20) -> list[str]:
+      if not 0 <= overlap < max_words:
+          raise ___("overlap must be at least 0 and smaller than max_words")
+      words = text.split()
+      chunks = []
+      for start in range(0, len(words), max_words - ___):
+          chunks.append(" ".join(words[start:start + ___]))
+          if start + max_words >= len(words):
+              ___
+      return chunks
+
+
+  def retrieve(store, question: str, *, k: int = 3) -> list[Document]:
+      return [doc for doc, score in store.___(question, k=k) if score >= ___]

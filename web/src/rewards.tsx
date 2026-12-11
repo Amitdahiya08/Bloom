@@ -6,7 +6,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Flower2, Sparkles, Target, X } from "lucide-react";
-import { api, rewardOf, type LevelUp, type Reward, type State, type TierUp } from "./api.ts";
+import { api, rewardOf, type Journey, type LevelUp, type Reward, type State, type TierUp, type UltimateUnlocked } from "./api.ts";
+import { Transformation } from "./components/Transformation.tsx";
+import { NightArt } from "./components/Midnight.tsx";
 import { burst } from "./confetti.ts";
 import { chime } from "./sound.ts";
 import { Flower, LevelArt, SparkleField } from "./components/Art.tsx";
@@ -28,10 +30,40 @@ interface Floater {
   y: number;
   text: string;
 }
-type Moment = { kind: "level"; level: LevelUp } | { kind: "project"; project: { slug: string; name: string } } | { kind: "tier"; tier: TierUp };
+type Moment =
+  | { kind: "level"; level: LevelUp }
+  | { kind: "project"; project: { slug: string; name: string } }
+  | { kind: "tier"; tier: TierUp }
+  | { kind: "ultimate"; reveal: UltimateUnlocked; replay: boolean };
 
 const Ctx = createContext<(r: unknown, anchor?: Anchor) => void>(() => {});
 export const useReward = () => useContext(Ctx);
+
+/**
+ * The Midnight Bloom reveal. `holding` is true while a first-time reveal is
+ * queued or playing, so the app keeps its pink look until the reveal ends.
+ */
+const RevealCtx = createContext<{ holding: boolean; replay: () => void }>({ holding: false, replay: () => {} });
+export const useReveal = () => useContext(RevealCtx);
+
+const REVEAL_KEY = "bloom-midnight-reveal";
+/** Generic words for a replay when the server never sent the reveal text in this browser. */
+const REVEAL_FALLBACK = "You finished Bloom. But there was always one more level, hidden for the engineers who made it this far.";
+function rememberReveal(r: UltimateUnlocked) {
+  try {
+    localStorage.setItem(REVEAL_KEY, JSON.stringify(r));
+  } catch {
+    /* storage unavailable */
+  }
+}
+function rememberedReveal(): UltimateUnlocked | null {
+  try {
+    const raw = localStorage.getItem(REVEAL_KEY);
+    return raw ? (JSON.parse(raw) as UltimateUnlocked) : null;
+  } catch {
+    return null;
+  }
+}
 
 let seq = 0;
 
@@ -44,6 +76,7 @@ export function RewardProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [moments, setMoments] = useState<Moment[]>([]);
+  const queuedReveal = useRef(false);
 
   const toast = useCallback((t: Omit<Toast, "id">) => {
     const id = ++seq;
@@ -79,6 +112,11 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       if (r.level_up) m.push({ kind: "level", level: r.level_up });
       if (r.project_complete) m.push({ kind: "project", project: r.project_complete });
       if (r.tier_up) m.push({ kind: "tier", tier: r.tier_up });
+      if (r.ultimate_unlocked && !queuedReveal.current) {
+        queuedReveal.current = true;
+        rememberReveal(r.ultimate_unlocked);
+        m.push({ kind: "ultimate", reveal: r.ultimate_unlocked, replay: false });
+      }
       if (m.length) {
         setMoments((cur) => [...cur, ...m]);
         burst("big");
@@ -87,10 +125,38 @@ export function RewardProvider({ children }: { children: ReactNode }) {
     [qc, toast],
   );
 
+  // Midnight Bloom appearing without a reward (preview mode turned on, for one)
+  // still gets its reveal once: when this session sees `ultimate` go from absent to present.
+  const hadUltimate = useRef<boolean | null>(null);
+  const ult = state.data?.ultimate ?? null;
+  const mode = state.data?.mode;
+  const revealFor = useCallback((): UltimateUnlocked => {
+    const j = qc.getQueryData<Journey>(["journey"]);
+    const known = rememberedReveal();
+    return {
+      name: ult?.name ?? j?.ultimate?.name ?? known?.name ?? "Midnight Bloom",
+      tagline: ult?.tagline ?? j?.ultimate?.tagline ?? known?.tagline ?? "",
+      reveal: ult?.reveal ?? j?.ultimate?.reveal ?? known?.reveal ?? REVEAL_FALLBACK,
+    };
+  }, [qc, ult]);
+  useEffect(() => {
+    if (!state.data) return;
+    const has = !!ult;
+    if (hadUltimate.current === false && has && mode === "ultimate" && !queuedReveal.current) {
+      queuedReveal.current = true;
+      setMoments((cur) => [...cur, { kind: "ultimate", reveal: revealFor(), replay: false }]);
+    }
+    hadUltimate.current = has;
+  }, [state.data, ult, mode, revealFor]);
+
+  const replay = useCallback(() => setMoments((cur) => [...cur, { kind: "ultimate", reveal: revealFor(), replay: true }]), [revealFor]);
+  const holding = moments.some((m) => m.kind === "ultimate" && !m.replay);
+
   const moment = moments[0];
   const next = () => setMoments((m) => m.slice(1));
 
   return (
+    <RevealCtx.Provider value={{ holding, replay }}>
     <Ctx.Provider value={celebrate}>
       {children}
       <div className="pointer-events-none fixed inset-0 z-[90]" aria-hidden="true">
@@ -123,9 +189,13 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       {moment?.kind === "level" && <LevelUpModal level={moment.level} onClose={next} />}
       {moment?.kind === "project" && <ProjectModal project={moment.project} onClose={next} />}
       {moment?.kind === "tier" && <TierModal tier={moment.tier} onClose={next} />}
+      {moment?.kind === "ultimate" && <Transformation key={String(moments.length)} reveal={moment.reveal} onDone={next} />}
     </Ctx.Provider>
+    </RevealCtx.Provider>
   );
 }
+
+const NIGHT_KEYS = ["moonflower", "starlight", "supernova", "midnight-bloom"];
 
 function LevelUpModal({ level, onClose }: { level: LevelUp; onClose: () => void }) {
   return (
@@ -134,7 +204,7 @@ function LevelUpModal({ level, onClose }: { level: LevelUp; onClose: () => void 
         <SparkleField />
         <p className="eyebrow">New level</p>
         <div className="mx-auto my-4 grid size-28 place-items-center rounded-full bg-gradient-to-br from-blush-100 to-lav-100 dark:from-plum-800 dark:to-plum-700">
-          <LevelArt level={level.key} size={88} />
+          {NIGHT_KEYS.includes(level.key) ? <NightArt level={level.key} size={88} /> : <LevelArt level={level.key} size={88} />}
         </div>
         <h2 className="text-3xl font-bold">You are a {level.title}</h2>
         <p className="muted mx-auto mt-2 max-w-sm">{level.line}</p>

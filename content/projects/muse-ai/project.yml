@@ -1,0 +1,54 @@
+slug: muse-ai
+name: Muse
+icon: sparkles
+color: "#a78bfa"
+tagline: An AI agent harness with LangChain. Tools, RAG, guardrails, evals and tracing, built by you.
+app: muse
+url_prefix: /api/muse/
+# Installed into her studio with `uv add` when the project starts (docs/ULTIMATE.md).
+# langchain-core: the LangChain primitives. langchain-ollama: real open-source models
+# through a local Ollama server. numpy: LangChain's in-memory vector store and fake
+# embeddings use it for the vector maths. All ship wheels for Python 3.13 on macOS and Windows.
+dependencies:
+  - "langchain-core>=1.9,<2"
+  - "langchain-ollama>=1.2,<2"
+  - "numpy>=2.1,<3"
+outcomes:
+  - Put any chat model, a free open-source one on your laptop or a fake one in tests, behind one LangChain interface
+  - Give an assistant memory with prompt templates and a conversation history stored in the database
+  - Build an agent loop that lets a model call your Python tools safely, with a step limit
+  - Answer questions from your own notes with RAG, embeddings, a vector store and citations
+  - Guard the input and validate the output with a schema, and explain prompt injection in an interview
+  - Measure an AI system with evals and see every run in a trace with tokens and latency
+skills: [ai, design, data, quality, testing]
+stages:
+  - slug: 01-one-interface
+    name: "Wake Muse up: one interface, any model"
+    build_minutes: 25
+    graded: true
+    weights: { ai: 2, design: 1 }
+  - slug: 02-memory
+    name: Conversations with memory
+    build_minutes: 30
+    graded: true
+    weights: { ai: 2, data: 2 }
+  - slug: 03-tools-and-agent-loop
+    name: Tools and your own agent loop
+    build_minutes: 35
+    graded: true
+    weights: { ai: 3, design: 1 }
+  - slug: 04-rag-over-notes
+    name: "RAG: Muse reads your notes"
+    build_minutes: 35
+    graded: true
+    weights: { ai: 3, data: 1 }
+  - slug: 05-guardrails
+    name: "Guardrails: safe in, valid out"
+    build_minutes: 30
+    graded: true
+    weights: { ai: 2, quality: 1, design: 1 }
+  - slug: 06-tracing-and-evals
+    name: Tracing and evals (the grand finale)
+    build_minutes: 35
+    graded: true
+    weights: { ai: 2, testing: 2 }

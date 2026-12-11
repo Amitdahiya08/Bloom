@@ -1,0 +1,27 @@
+nudge: Which single function should every view call to get a model, and which setting should it read to decide fake or Ollama?
+approach: >-
+  In muse/providers.py, subclass FakeMessagesListChatModel as ScriptedChatModel and add bind_tools that
+  returns self. fake_model() reads settings.MUSE_FAKE_RESPONSES (or a greeting), turns strings into
+  AIMessage objects and builds a ScriptedChatModel(responses=...). ollama_model() builds a ChatOllama from
+  the three MUSE_OLLAMA/TEMPERATURE settings. PROVIDERS maps names to those builders; get_chat_model looks
+  the name up (default settings.MUSE_PROVIDER) and raises UnknownProvider for a missing one. The ask view
+  validates, calls services.ask with get_chat_model(), and returns reply and provider.
+almost: |
+  class ScriptedChatModel(FakeMessagesListChatModel):
+      def bind_tools(self, tools, **kwargs):
+          return ___
+
+  def fake_model() -> ScriptedChatModel:
+      script = settings.MUSE_FAKE_RESPONSES or [DEFAULT_FAKE_REPLY]
+      responses = [AIMessage(content=r) if isinstance(r, str) else r for r in ___]
+      return ScriptedChatModel(responses=___)
+
+  PROVIDERS = {"fake": fake_model, "ollama": ___}
+
+  def get_chat_model(provider: str | None = None) -> BaseChatModel:
+      name = provider or settings.___
+      try:
+          build = PROVIDERS[name]
+      except KeyError:
+          raise ___(f"Unknown MUSE_PROVIDER {name!r}.") from None
+      return build()

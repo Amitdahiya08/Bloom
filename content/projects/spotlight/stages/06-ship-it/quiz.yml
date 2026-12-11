@@ -1,0 +1,33 @@
+questions:
+- q: What is the main difference between a container and a virtual machine?
+  options:
+  - A container shares the host's kernel and isolates a process, so it starts in seconds and is small; a VM emulates a whole computer and boots its own operating system
+  - Containers only run Python
+  - VMs cannot run Linux
+  - Containers are always slower than VMs
+  answer: 0
+  why: Sharing the kernel is what makes containers light enough to run many per machine and start almost instantly.
+- q: Why does the Dockerfile copy pyproject.toml and uv.lock and run uv sync before COPY . . ?
+  options:
+  - Docker requires that order
+  - It makes the image smaller
+  - Layers are cached, so the slow install is reused until the dependency files change, and editing code rebuilds quickly
+  - uv cannot read files copied later
+  answer: 2
+  why: A layer is rebuilt only when what it depends on changes. Code changes often, dependencies rarely, so dependencies go first.
+- q: Inside docker compose, how does the web container reach Redis?
+  options:
+  - At localhost:6379, because all containers share one network address
+  - Through a file on the shared volume
+  - It cannot; compose containers are isolated from each other
+  - By the service name, redis://redis:6379/0
+  answer: 3
+  why: Compose puts the services on one network where each service name is a host name. Inside a container, localhost is that container itself.
+- q: What does the CI step "makemigrations --check --dry-run" protect against?
+  options:
+  - Slow tests
+  - Merging a model change without its migration, which would break the next deploy
+  - Docker build failures
+  - Missing environment variables
+  answer: 1
+  why: The command fails when models and migrations disagree, so the pipeline stops the mistake before it reaches the main branch.

@@ -1,0 +1,26 @@
+nudge: Which single database transaction must contain both the journal and its event, and what is the only safe moment to set published_at?
+approach: >-
+  Add OutboxEvent and migrate. record_event creates a row (topic "pay.ledger", key as str). top_up and
+  transfer wrap post_journal + record_event in one transaction.atomic block (transfer keeps its
+  IntegrityError handler outside it). events.py has InMemoryBus (messages list), KafkaBus (lazy
+  KafkaProducer, send(...).get()), and get_bus() reading PAY_EVENT_BUS. relay_outbox loops over
+  unpublished events by id, publishes message_for(event), then saves published_at, and returns the count.
+almost: |
+  def relay_outbox(bus: EventBus, *, batch_size: int = 100) -> int:
+      sent = 0
+      pending = OutboxEvent.objects.filter(published_at__isnull=___).order_by("___")[:batch_size]
+      for event in pending:
+          bus.publish(event.topic, event.key, message_for(event))
+          event.published_at = ___
+          event.save(update_fields=["published_at"])
+          sent += 1
+      return sent
+
+
+  # in transfer()
+  try:
+      with transaction.atomic():
+          journal = post_journal(...)
+          record_event("transfer.completed", key=source.pk, payload={...})
+  except IntegrityError as exc:
+      raise ___ from exc

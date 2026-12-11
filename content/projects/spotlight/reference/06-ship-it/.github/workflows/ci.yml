@@ -1,0 +1,30 @@
+# Continuous integration: on every push and pull request, GitHub starts a fresh Linux
+# machine, installs your studio exactly as uv.lock says, and runs every check.
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Django system checks
+        run: uv run python manage.py check
+      - name: No model change without a migration
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: Run the tests
+        run: uv run python manage.py test
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t spotlight .

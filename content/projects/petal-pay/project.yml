@@ -1,0 +1,50 @@
+slug: petal-pay
+name: Petal Pay
+icon: wallet
+color: "#7c5cff"
+tagline: A wallet and payments ledger built the way fintech teams build them, on Redis and Kafka.
+app: pay
+url_prefix: /api/pay/
+dependencies:
+  - "redis>=8.2,<9"
+  - "fakeredis>=2.41,<3"
+  - "kafka-python>=3.0.13,<4"
+outcomes:
+  - Keep money in a double-entry ledger, in integer paise, with balances the database itself protects
+  - Make transfers safe to retry with idempotency keys stored in Redis, and rate limit them per wallet
+  - Stop risky transfers with fraud rules you can add without touching the transfer code
+  - Publish every money event to Kafka through a transactional outbox, at least once and never lost
+  - Accept signed webhooks from a payment provider, and reject forged or replayed ones
+  - Prove the ledger balances with a reconciliation job, and explain all of it in a system design interview
+skills: [infra, data, design, api, quality]
+stages:
+  - slug: 01-double-entry-ledger
+    name: The double-entry ledger
+    build_minutes: 30
+    graded: true
+    weights: { data: 3, design: 2 }
+  - slug: 02-transfers
+    name: Transfers that never overdraw
+    build_minutes: 25
+    graded: true
+    weights: { data: 2, design: 2 }
+  - slug: 03-redis-guards
+    name: "Redis guards: safe retries and rate limits"
+    build_minutes: 35
+    graded: true
+    weights: { infra: 3, api: 2 }
+  - slug: 04-fraud-rules
+    name: Fraud rules as strategies
+    build_minutes: 25
+    graded: true
+    weights: { quality: 3, design: 1 }
+  - slug: 05-outbox-kafka
+    name: "Events: the outbox and Kafka"
+    build_minutes: 35
+    graded: true
+    weights: { infra: 3, design: 2 }
+  - slug: 06-webhooks-reconciliation
+    name: Signed webhooks and reconciliation
+    build_minutes: 40
+    graded: true
+    weights: { api: 2, infra: 1, design: 2 }

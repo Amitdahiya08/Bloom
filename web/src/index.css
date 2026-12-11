@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 @custom-variant dark (&:where(.dark, .dark *));
+/* Midnight Bloom (docs/ULTIMATE.md): `ult:` styles apply only when <html data-mode="ultimate">. */
+@custom-variant ult (&:where([data-mode="ultimate"], [data-mode="ultimate"] *));
 
 @theme {
   --font-display: "Quicksand Variable", "Quicksand", ui-rounded, "Nunito Variable", system-ui, sans-serif;
@@ -52,7 +54,40 @@
   --animate-spin-slow: spin 6s linear infinite;
   --animate-sway: sway 3s ease-in-out infinite;
   --animate-rise: rise 0.5s ease-out both;
+  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
+  --animate-glow: glow 3.6s ease-in-out infinite;
+  --animate-orbit: orbit 2.8s ease-in-out infinite;
+  --font-night: "Outfit Variable", "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", "Cormorant", ui-serif, Georgia, serif;
 }
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 79, 166, 0.45)); }
+  50% { filter: drop-shadow(0 0 18px rgba(167, 121, 255, 0.85)); }
+}
+@keyframes orbit {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes petal-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(var(--spin, 540deg)); opacity: 0.9; }
+}
+@keyframes title-in {
+  0% { opacity: 0; letter-spacing: 0.5em; filter: blur(14px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; letter-spacing: 0.04em; filter: blur(0); }
+}
+@keyframes card-in {
+  0% { opacity: 0; transform: translateY(24px) scale(0.96); filter: blur(6px); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes caret { 50% { opacity: 0; } }
 
 @keyframes float-up {
   0% { opacity: 0; transform: translate(-50%, 6px) scale(0.9); }
@@ -95,6 +130,69 @@ body {
 
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
+/* ------------------------------------------------------------ Midnight Bloom
+   One theme layer: the palette variables are re-pointed, so every page that uses
+   plum/rose/lav/peach/blush utilities turns into the night version on its own.
+   Midnight Bloom is always night (the html also gets .dark). */
+[data-mode="ultimate"] {
+  color-scheme: dark;
+  --font-display: var(--font-night);
+
+  --color-blush-50: #0c0811;
+  --color-blush-100: #1b1226;
+  --color-blush-200: #2a1c3b;
+  --color-blush-300: #3e2a55;
+
+  --color-rose-300: #ffa3d2;
+  --color-rose-400: #ff62b0;
+  --color-rose-500: #ff3d9a;
+  --color-rose-600: #ec1f84;
+  --color-rose-700: #c8126c;
+
+  --color-lav-100: #1f1533;
+  --color-lav-200: #2e2050;
+  --color-lav-300: #c8abff;
+  --color-lav-400: #a77bff;
+  --color-lav-500: #8f5cff;
+
+  --color-peach-100: #2a2112;
+  --color-peach-200: #f6dfa4;
+  --color-peach-400: #f2c66d;
+  --color-peach-500: #e6ae45;
+
+  --color-mint-100: #0f2a22;
+  --color-mint-400: #5cf0bf;
+  --color-mint-600: #3fd6a4;
+
+  --color-plum-50: #faf6fe;
+  --color-plum-100: #efe7fa;
+  --color-plum-200: #ddd0ee;
+  --color-plum-300: #c3b2da;
+  --color-plum-400: #a593bf;
+  --color-plum-500: #85739f;
+  --color-plum-600: #5c4a75;
+  --color-plum-700: #3a2a50;
+  --color-plum-800: #241834;
+  --color-plum-850: #1a1127;
+  --color-plum-900: #120b1b;
+  --color-plum-950: #07050b;
+}
+[data-mode="ultimate"] body {
+  background-color: #07050b;
+  background-image:
+    radial-gradient(56rem 34rem at 110% -12%, rgba(143, 92, 255, 0.22), transparent 62%),
+    radial-gradient(46rem 30rem at -12% 4%, rgba(255, 61, 154, 0.16), transparent 60%),
+    radial-gradient(40rem 26rem at 50% 115%, rgba(242, 198, 109, 0.07), transparent 65%);
+}
+[data-mode="ultimate"] ::selection { background: rgba(255, 61, 154, 0.4); color: #fff; }
+.glow-text {
+  background: linear-gradient(100deg, #ffd6ec 0%, #ff62b0 35%, #a77bff 70%, #f2c66d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 61, 154, 0.35));
+}
+
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400 disabled:cursor-not-allowed disabled:opacity-55;
 }
@@ -122,6 +220,32 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
     @apply text-xs font-bold uppercase tracking-[0.14em] text-rose-500 dark:text-rose-300;
   }
   .muted { @apply text-plum-500 dark:text-plum-400; }
+
+  [data-mode="ultimate"] .card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018));
+    border-color: rgba(200, 171, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -30px rgba(255, 61, 154, 0.35), 0 0 50px -28px rgba(143, 92, 255, 0.45);
+    backdrop-filter: blur(16px);
+  }
+  [data-mode="ultimate"] .btn-primary {
+    background-image: linear-gradient(100deg, #ff3d9a, #c44dff 70%, #8f5cff);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 26px -6px rgba(255, 61, 154, 0.8), 0 0 40px -12px rgba(143, 92, 255, 0.8);
+  }
+  [data-mode="ultimate"] .btn-primary:hover { filter: brightness(1.08); }
+  [data-mode="ultimate"] .btn-soft {
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(200, 171, 255, 0.18);
+    color: var(--color-rose-300);
+  }
+  [data-mode="ultimate"] .btn-soft:hover { background: rgba(255, 255, 255, 0.1); }
+  [data-mode="ultimate"] .input { background: rgba(0, 0, 0, 0.35); border-color: rgba(200, 171, 255, 0.2); }
+  [data-mode="ultimate"] .eyebrow { letter-spacing: 0.2em; }
+  /* A glass panel that glows; used by the ultimate-only surfaces. */
+  .night-panel {
+    @apply rounded-3xl border border-white/10;
+    background: linear-gradient(160deg, rgba(36, 22, 54, 0.85), rgba(10, 6, 16, 0.92));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 30px 80px -40px rgba(255, 61, 154, 0.55), 0 0 60px -30px rgba(143, 92, 255, 0.6);
+  }
 }
 
 /* ------------------------------------------------------------ markdown */
@@ -157,6 +281,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .prose h2 { @apply mt-10 font-display font-bold; }
 .prose > :first-child { margin-top: 0; }
 .prose h2::before { content: "✿ "; @apply text-rose-400; font-size: 0.8em; }
+[data-mode="ultimate"] .prose h2::before { content: "✦ "; }
+[data-mode="ultimate"] .prose { --tw-prose-pre-bg: #0b0712; --tw-prose-headings: #fff; }
 .prose pre { @apply rounded-2xl border border-blush-200 text-[0.84em] leading-relaxed dark:border-plum-800; }
 .prose :where(code):not(:where(pre code))::before, .prose :where(code):not(:where(pre code))::after { content: none; }
 .prose :where(code):not(:where(pre code)) { @apply rounded-md bg-blush-100 px-1.5 py-0.5 font-semibold dark:bg-plum-800; }
@@ -197,4 +323,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The transformation becomes one gentle fade instead of a cinematic. */
+  .reveal-fade { transition-duration: 700ms !important; }
 }

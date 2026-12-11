@@ -1,0 +1,26 @@
+nudge: The web server and the worker run the same code. What should differ between their two containers, and where does that difference live?
+approach: >-
+  One Dockerfile builds the studio: python:3.13-slim, uv copied in, dependency files copied and synced before
+  the code, port 8000, daphne as the command. Compose starts redis, web (build ., port 8000, migrate then
+  daphne) and worker (same build, celery -A studio worker), both with SPOTLIGHT_REDIS_URL=redis://redis:6379/0,
+  SPOTLIGHT_CELERY_EAGER="0", DJANGO_DB_PATH=/data/db.sqlite3 and the same named volume. The CI workflow checks
+  out, sets up uv, syncs from the lock file, then runs check, makemigrations --check and test.
+almost: |
+  # docker-compose.yml
+  services:
+    redis:
+      image: redis:7-alpine
+    web:
+      build: .
+      ports: ["8000:8000"]
+      environment:
+        SPOTLIGHT_REDIS_URL: redis://___:6379/0
+        SPOTLIGHT_CELERY_EAGER: "___"
+        DJANGO_DB_PATH: /data/db.sqlite3
+      volumes: ["___:/data"]
+    worker:
+      build: .
+      command: celery -A ___ worker --loglevel=INFO
+      # same environment and volumes as web
+  volumes:
+    studio-data:

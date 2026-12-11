@@ -1,0 +1,33 @@
+questions:
+  - q: Petal Pay runs on four app servers. Why keep rate-limit counters in Redis instead of a Python dict?
+    options:
+      - Python dicts cannot hold integers
+      - Each server has its own memory; only a shared store sees every request for a wallet
+      - Redis is a database, so counters are saved forever
+      - Dicts are not thread-safe in Django
+    answer: 1
+    why: A limit of 10 per minute kept per server would really be 40. Redis is the one counter all servers share.
+  - q: What does r.set("idem:k1", data, nx=True, ex=86400) return the second time it runs (within a day)?
+    options:
+      - True, and it overwrites the value
+      - None, and the first value stays
+      - An error
+      - The old value
+    answer: 1
+    why: NX means "only if it does not exist". The first writer wins; later calls get None and change nothing.
+  - q: Why send INCR and EXPIRE in one pipeline?
+    options:
+      - Pipelines make Redis store data on disk
+      - They run together as one MULTI/EXEC unit, so a counter cannot be left without its expiry halfway
+      - EXPIRE does not work outside a pipeline
+      - To make the counter start at 0
+    answer: 1
+    why: Without it, a crash between the two commands could leave a counter that never expires, blocking the wallet forever.
+  - q: A client reuses an Idempotency-Key with a different amount. How does the server notice?
+    options:
+      - It cannot
+      - The saved fingerprint (a hash of the first request body) differs from this request's fingerprint, so it answers 422
+      - Redis rejects the key automatically
+      - The amount is stored as the key
+    answer: 1
+    why: Storing a fingerprint with the answer lets the server tell a true retry from a reused key.

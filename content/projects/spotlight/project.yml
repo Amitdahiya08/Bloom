@@ -1,0 +1,57 @@
+slug: spotlight
+name: Spotlight
+icon: radio-tower
+color: "#f5b84a"
+tagline: The real-time backbone of a creator platform. Trending, live updates, background workers, shipped in containers.
+app: spotlight
+url_prefix: /api/spotlight/
+outcomes:
+  - Use Redis as a shared cache and as a sorted-set trending leaderboard with time decay
+  - Move slow work to Celery background workers and explain at-least-once delivery and fan-out
+  - Push live updates to browsers over WebSockets with Django Channels, groups and a channel layer
+  - Make a service observable with JSON logs, request IDs and a metrics endpoint
+  - Package the whole system with Docker and docker compose, and test every push with GitHub Actions
+  - Walk an interviewer through the architecture of a real-time platform, file by file
+skills: [infra, design, api, data, web, tools, quality]
+# Installed into her studio with `uv add` when the project starts (docs/ULTIMATE.md section 2).
+# Mostly pure-Python wheels; the rest (msgpack, pyyaml, and daphne's twisted/cryptography stack)
+# ship ready-made wheels for Python 3.13 on macOS and Windows, so no compiler is needed.
+dependencies:
+  - "redis>=5.2,<7"
+  - "fakeredis>=2.26,<3"
+  - "celery>=5.4,<6"
+  - "channels>=4.2,<5"
+  - "channels-redis>=4.2,<5"
+  - "daphne>=4.1,<5"
+  - "pyyaml>=6.0.2,<7"
+stages:
+  - slug: 01-redis-shared-cache
+    name: Redis, the shared cache
+    build_minutes: 30
+    graded: true
+    weights: { infra: 2, data: 1, api: 1 }
+  - slug: 02-trending-leaderboard
+    name: Trending now, with sorted sets
+    build_minutes: 30
+    graded: true
+    weights: { infra: 2, design: 2 }
+  - slug: 03-celery-workers
+    name: Background workers with Celery
+    build_minutes: 35
+    graded: true
+    weights: { infra: 3, design: 2 }
+  - slug: 04-live-websockets
+    name: Live updates over WebSockets
+    build_minutes: 35
+    graded: true
+    weights: { infra: 3, web: 1, design: 1 }
+  - slug: 05-observability
+    name: Logs, request IDs and metrics
+    build_minutes: 30
+    graded: true
+    weights: { infra: 2, quality: 1, tools: 1 }
+  - slug: 06-ship-it
+    name: "Ship it: Docker and CI"
+    build_minutes: 35
+    graded: true
+    weights: { tools: 3, infra: 2 }

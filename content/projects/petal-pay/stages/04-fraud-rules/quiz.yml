@@ -1,0 +1,25 @@
+questions:
+  - q: The risk team wants a new rule, "block transfers to wallets on a watch list". With your design, what changes?
+    options:
+      - transfer() gets a new if statement
+      - A new rule class is written and added to the engine's list; transfer() and the engine do not change
+      - The Journal model gets a new field
+      - Every existing rule is edited
+    answer: 1
+    why: That is the Open/Closed principle the Strategy pattern gives you. New behaviour is new code.
+  - q: Why does TransferAttempt carry `now` instead of rules calling timezone.now()?
+    options:
+      - timezone.now() is slow
+      - So tests can say exactly what time it is and time-based rules stay pure and predictable
+      - Django forbids timezone.now() in services
+      - So the rule can change the time
+    answer: 1
+    why: Passing time in is the same trick as the salon's clock. A rule that reads the real clock cannot be tested for "two days later".
+  - q: Where should the fraud check run?
+    options:
+      - After post_journal, then reverse the journal if blocked
+      - Before post_journal, so a blocked transfer writes nothing
+      - In the reconciliation job at night
+      - In the serializer
+    answer: 1
+    why: Checking first means no money moves and no reversal is needed. The ledger only records transfers that were allowed.

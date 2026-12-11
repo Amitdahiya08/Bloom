@@ -1,0 +1,25 @@
+questions:
+  - q: How does Muse "remember" that you said your name three messages ago?
+    options:
+      - The model stores it in its weights after each call
+      - Muse loads recent messages from the database and sends them again with every new message
+      - Ollama keeps a session open for each user
+      - It does not; LLMs cannot hold conversations
+    answer: 1
+    why: The model is stateless. Memory lives in your database and is re-sent as part of the prompt.
+  - q: A conversation has 400 messages. Why not send all of them every time?
+    options:
+      - Django cannot query 400 rows
+      - They may not fit in the context window, and more tokens mean slower, costlier calls with diluted attention
+      - The model would get angry
+      - LangChain limits history to 10 messages
+    answer: 1
+    why: The context window is finite and tokens cost time (and money on paid APIs). A sliding window or a summary keeps the prompt focused.
+  - q: In chat(), why do you build the prompt before saving the new user message?
+    options:
+      - Saving is slow
+      - Otherwise the history query includes the new message, and it appears twice in the prompt
+      - Django requires it
+      - To avoid an IntegrityError
+    answer: 1
+    why: The template adds the new message at the end itself. If it is already saved, the history contains it too.

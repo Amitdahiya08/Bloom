@@ -79,3 +79,30 @@ export function buildAskUrl(target: AskTarget, input: AskPromptInput, maxUrl = M
     budget = Math.floor(budget * 0.8);
   }
 }
+
+// ---------------------------------------------------------------- DSA hint (docs/ULTIMATE.md 5)
+
+export interface HintProblem {
+  title: string;
+  slug: string;
+  difficulty: string;
+  category: string;
+}
+
+/** Asks for the pattern name and one hint, never code or the full solution. */
+export function buildHintPrompt(p: HintProblem): string {
+  return [
+    `I am practising the LeetCode problem "${oneLine(p.title) ?? p.slug}" (https://leetcode.com/problems/${p.slug}/), ${p.difficulty}, from the NeetCode 150 "${oneLine(p.category) ?? ""}" list. I want to solve it myself.`,
+    "",
+    "Please give me:",
+    "1. The name of the pattern or technique this problem uses (one line).",
+    "2. One small hint that gets me unstuck: what to notice, or what to keep track of. One or two sentences.",
+    "3. One guiding question I can ask myself next.",
+    "",
+    "Rules: do NOT write any code or pseudocode. Do NOT give the full algorithm or the solution. If I ask for more later, give the next smallest hint instead of the answer.",
+  ].join("\n");
+}
+
+export function buildHintUrl(target: AskTarget, p: HintProblem): string {
+  return ASK_TARGETS[target] + encodeURIComponent(buildHintPrompt(p));
+}

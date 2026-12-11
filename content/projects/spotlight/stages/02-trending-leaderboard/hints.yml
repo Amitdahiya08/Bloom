@@ -1,0 +1,25 @@
+nudge: If every hour has its own sorted set, how do you combine the last six into one ranking where older hours count less?
+approach: >-
+  record() does ZINCRBY on bucket_key(at) with POINTS[kind] and EXPIREs the key for 7 hours. top() builds
+  a dict {bucket_key(at - age * HOUR): DECAY ** age} for ages 0..5, then in one pipeline ZUNIONSTOREs it
+  into a temporary key, ZREVRANGEs the first `limit` with scores and deletes the temporary key. The events
+  action validates kind and calls services.record_event(post.id, kind, clock.now()); trending_posts loads
+  every ranked post with in_bulk.
+almost: |
+  def record(r, post_id: int, kind: str, at: float) -> None:
+      key = bucket_key(at)
+      pipe = r.pipeline()
+      pipe.zincrby(key, POINTS[___], post_id)
+      pipe.expire(key, (WINDOW_HOURS + 1) * ___)
+      pipe.execute()
+
+
+  def top(r, limit: int, at: float) -> list[tuple[int, float]]:
+      weights = {bucket_key(at - age * HOUR): DECAY ** age for age in range(___)}
+      tmp = "spotlight:trending:tmp"
+      pipe = r.pipeline()
+      pipe.zunionstore(tmp, ___)
+      pipe.zrevrange(tmp, 0, limit - 1, withscores=___)
+      pipe.delete(tmp)
+      _, ranked, _ = pipe.execute()
+      return [(int(member), score) for member, score in ranked]

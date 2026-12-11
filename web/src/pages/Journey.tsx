@@ -6,6 +6,8 @@ import { api, isSalaryPackage, type Journey, type JourneyProject, type JourneyTi
 import { Bud, Flower, MysteryBud } from "../components/Art.tsx";
 import { Bar } from "../components/Charts.tsx";
 import { ErrorState, Loading } from "../components/ui.tsx";
+import { useAppState } from "../App.tsx";
+import { Constellation, NightArt, NightBar, useUltimateProjects } from "../components/Midnight.tsx";
 
 type Item = { kind: "project"; p: JourneyProject } | { kind: "teaser"; t: Teaser } | { kind: "tier"; t: JourneyTier };
 
@@ -32,11 +34,64 @@ function pathItems(j: Journey): Item[] {
 
 const ROW = { project: 150, teaser: 150, tier: 132 } as const;
 
+/** Once Midnight Bloom is unlocked the classic path drops the ultimate tier and projects: they live in the constellation. */
+function classicOnly(j: Journey, ultimateSlugs: string[]): Journey {
+  const ultTier = (t: JourneyTier) => !!t.ultimate || t.key === "ultimate";
+  const ultKeys = j.tiers.filter(ultTier).map((t) => t.key);
+  return {
+    ...j,
+    tiers: j.tiers.filter((t) => !ultTier(t)),
+    projects: j.projects.filter((p) => !ultimateSlugs.includes(p.slug) && !(p.tier && ultKeys.includes(p.tier))),
+    teaser: j.teaser && j.teaser.tier && ultKeys.includes(j.teaser.tier) ? null : j.teaser,
+  };
+}
+
 export function JourneyPage() {
   const q = useQuery({ queryKey: ["journey"], queryFn: () => api<Journey>("/journey") });
+  const { data: s } = useAppState();
+  const stars = useUltimateProjects(s);
   if (q.isLoading) return <Loading what="Drawing your path" />;
   if (q.error) return <ErrorState error={q.error} retry={() => void q.refetch()} />;
-  const j = q.data!;
+  const u = s?.ultimate ?? null;
+  if (!u) return <ClassicPath j={q.data!} />;
+  const j = classicOnly(q.data!, u.projects.map((p) => p.slug));
+  const tier = q.data!.tiers.find((t) => t.ultimate || t.key === "ultimate");
+  return (
+    <div className="space-y-10">
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">{u.name}</p>
+            <h1 className="text-3xl font-bold">Your constellation</h1>
+            <p className="muted mt-1 max-w-lg text-sm">{u.tagline} All three are open. Pick the one that excites you most; the others will wait.</p>
+          </div>
+          <div className="w-full max-w-xs rounded-2xl bg-plum-950/80 p-3 text-white sm:w-72">
+            <div className="flex items-center gap-2">
+              <NightArt level={u.level.key} size={30} />
+              <p className="flex-1 font-display font-bold">{u.level.title}</p>
+              <p className="font-display font-bold">{Math.round(u.percent)}%</p>
+            </div>
+            <NightBar percent={u.percent} className="mt-2" label={`${Math.round(u.percent)}% of ${u.name}`} />
+            {tier && <p className="mt-1.5 text-xs text-plum-300">Toward {tier.name} · {tier.package}</p>}
+          </div>
+        </div>
+        <div className="mt-6">
+          <Constellation projects={stars} />
+        </div>
+      </section>
+      <section>
+        <div className="mb-2 flex items-center gap-3">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-rose-300/50" />
+          <p className="eyebrow">Where it all began · complete</p>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-rose-300/50" />
+        </div>
+        <ClassicPath j={j} compact />
+      </section>
+    </div>
+  );
+}
+
+function ClassicPath({ j, compact = false }: { j: Journey; compact?: boolean }) {
   const items = pathItems(j);
   let side = 0;
   const pts: { x: number; y: number }[] = [];
@@ -59,7 +114,7 @@ export function JourneyPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className={`flex flex-wrap items-end justify-between gap-3 ${compact ? "hidden" : ""}`}>
         <div>
           <p className="eyebrow">Your journey</p>
           <h1 className="text-3xl font-bold">A path of petals</h1>

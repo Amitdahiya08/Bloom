@@ -1,0 +1,25 @@
+nudge: Which two things should happen to every piece of user text before Muse saves it or sends it to a model?
+approach: >-
+  guardrails.py: a list of specific, case-insensitive regex patterns; check_input raises
+  GuardrailBlocked("prompt_injection") if any matches, otherwise returns redact_pii(text), which
+  substitutes [EMAIL] then [PHONE]. Call it first in chat() and answer_question(), and map GuardrailBlocked
+  to a 400 with reason in the views. plans.py: Pydantic StudyWeek/StudyPlan with Field limits, a
+  PydanticOutputParser, a prompt with the format instructions as a partial, and make_study_plan looping
+  retries + 1 times: parse or append the bad reply plus an error HumanMessage. After the loop raise
+  InvalidModelOutput, which the plan view turns into 502.
+almost: |
+  def check_input(text: str) -> str:
+      if any(pattern.search(text) for pattern in ___):
+          raise GuardrailBlocked("___")
+      return ___(text)
+
+
+  def make_study_plan(goal: str, *, model, retries: int = 1) -> StudyPlan:
+      messages = PLAN_PROMPT.invoke({"goal": check_input(goal)}).to_messages()
+      for _ in range(___):
+          reply = model.invoke(messages)
+          try:
+              return PARSER.___(str(reply.text))
+          except ___ as exc:
+              messages += [reply, HumanMessage(f"That reply was not valid: {exc}. Reply again with only the JSON.")]
+      raise ___("The model did not return a valid study plan.")

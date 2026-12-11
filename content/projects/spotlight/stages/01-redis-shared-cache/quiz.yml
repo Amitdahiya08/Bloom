@@ -1,0 +1,33 @@
+questions:
+- q: Spotlight runs on four servers, each with Django's local-memory cache. Mina posts, and server 1 deletes her cached profile. What do fans see?
+  options:
+  - The new profile everywhere, because Django syncs local caches
+  - An error, because local caches cannot run on more than one server
+  - The new profile on server 1, and the old one on servers 2 to 4 until their copies expire
+  - The old profile everywhere until Redis restarts
+  answer: 2
+  why: Each process has its own private local-memory cache, so deleting a key on one server leaves the other copies stale. A shared cache like Redis has one copy that every server reads and invalidates.
+- q: In cache-aside, who loads the data into the cache on a miss?
+  options:
+  - The application reads the database, then stores the result in Redis with a TTL
+  - Redis fetches it from the database by itself
+  - The database pushes every change into Redis
+  - Nobody, a miss is returned to the client as an error
+  answer: 0
+  why: In cache-aside the application owns the cache, checks it first, and on a miss loads from the database and writes the result back.
+- q: What does r.ttl("spotlight:creator:mina") returning -1 tell you?
+  options:
+  - The key does not exist
+  - The key expires in one second
+  - Redis is not running
+  - The key exists but never expires, so it was set without ex=...
+  answer: 3
+  why: -1 means the key has no expiry and -2 means there is no such key. A cache key should always have a TTL as a safety net.
+- q: Why does get_redis() create the client once and return the same one every time?
+  options:
+  - Redis allows only one client in the whole world
+  - A real client keeps a pool of open connections to reuse, and each new fakeredis starts with empty memory
+  - Python cannot create two objects of the same class
+  - It makes the values expire faster
+  answer: 1
+  why: Reusing one client reuses its connections (fast) and, with fakeredis, keeps the data you stored. A new fake per call would forget everything.

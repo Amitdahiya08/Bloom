@@ -1,0 +1,33 @@
+questions:
+  - q: Why can't a pattern list alone stop prompt injection?
+    options:
+      - Regular expressions are too slow
+      - Attackers can phrase instructions in endless ways and languages, and injections can hide in retrieved content, so filters are one layer among several
+      - Django does not support regular expressions
+      - Prompt injection only affects paid models
+    answer: 1
+    why: To the model, instructions and data are all tokens. Filters catch the obvious cases; least privilege and output validation limit the damage of the rest.
+  - q: Where should Muse redact an email address in a user's message?
+    options:
+      - In the model's answer, after the call
+      - Before it is saved, sent to the model or written to a trace
+      - Only in the admin
+      - Nowhere, the model needs it
+    answer: 1
+    why: Data the model and logs never see cannot leak. Redact at the entrance.
+  - q: The model's reply for a plan is "Sure! Here is your plan" with no JSON. What does Muse do first?
+    options:
+      - Return the text to the client anyway
+      - Return 500
+      - Send the bad reply and the parse error back to the model and ask once more for only the JSON
+      - Raise the temperature and try ten times
+    answer: 2
+    why: One repair retry with the exact error usually fixes it. If it fails again, answer 502.
+  - q: Why does /api/muse/plan/ answer 502 when the model's output never validates?
+    options:
+      - The client sent a bad request
+      - 502 Bad Gateway means a service Muse depends on (the model) returned an invalid response
+      - The database is down
+      - 502 means the request was blocked by a guardrail
+    answer: 1
+    why: The client's request was fine (not 400), and Muse did not crash (not 500). The upstream model gave something unusable.

@@ -99,6 +99,10 @@ def venv_python(workspace: Path) -> Path:
 
 def port_free(port: int, host: str = "127.0.0.1") -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name != "nt":
+            # Like uvicorn: a port left in TIME_WAIT by a Bloom that just stopped is free to use.
+            # (Not on Windows, where SO_REUSEADDR would let two programs share a port.)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((host, port))
         except OSError:

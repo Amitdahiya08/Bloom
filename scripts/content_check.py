@@ -10,8 +10,11 @@ Usage (from the repo root):
 Checks: journey.yml; project.yml fields and stage list; stage folders match
 project.yml; lesson frontmatter; required ## headings in order (lesson, brief,
 recall, intro); quiz.yml and hints.yml schemas; test_stage.py present iff graded;
-reference/<stage>/ present for graded stages; and that every test_stage.py at
-least parses as Python. Exit code 0 only when there are no errors.
+reference/<stage>/ present for graded stages; project dependencies are plain PyPI
+requirements; that every test_stage.py at least parses as Python; the journey's
+ultimate tier and `ultimate:` block; and content/dsa/neetcode150.yml (unique slugs,
+NeetCode categories, Easy/Medium only, roadmap order). Exit code 0 only when there
+are no errors.
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from bloom.content import ContentError, load_content  # noqa: E402
+from bloom.content import DSA_FILE, ContentError, load_content  # noqa: E402
 
 
 def python_syntax_errors(project_dir: Path) -> list[str]:
@@ -58,15 +61,29 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     journey = content.journey
-    print(f"ok    journey.yml ({len(journey.tiers)} tiers, {len(journey.levels)} levels, {len(journey.skills)} skills)")
+    ult = f", ultimate tier {journey.ultimate_tier.key} ({journey.ultimate.name})" if journey.ultimate and journey.ultimate_tier else ""
+    print(f"ok    journey.yml ({len(journey.tiers)} tiers, {len(journey.levels)} levels, {len(journey.skills)} skills{ult})")
     if not (root / "starter" / "manage.py").is_file():
         print("FAIL  starter/: manage.py is missing (the learner's studio is copied from content/starter/).")
         bad_starter = True
     else:
         bad_starter = False
 
+    dsa_failed = False
+    if content.dsa_errors:
+        dsa_failed = True
+        print(f"FAIL  {DSA_FILE.as_posix()} ({len(content.dsa_errors)} problem{'s' if len(content.dsa_errors) != 1 else ''})")
+        for e in content.dsa_errors:
+            print(f"  - {e}")
+    elif content.dsa_found:
+        easy = sum(1 for p in content.dsa if p.difficulty == "Easy")
+        cats = len({p.category for p in content.dsa})
+        print(f"ok    {DSA_FILE.as_posix()} ({len(content.dsa)} problems: {easy} Easy, {len(content.dsa) - easy} Medium, {cats} categories)")
+    else:
+        print(f"note  {DSA_FILE.as_posix()} not found: DSA Daily stays empty.")
+
     slugs = args.projects or [s for s in journey.project_order if (root / "projects" / s).is_dir()]
-    failed = bad_starter
+    failed = bad_starter or dsa_failed
     warned = False
     for slug in slugs:
         errors = list(content.errors.get(slug, []))
@@ -83,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             graded = sum(1 for s in project.stages if s.graded) if project else 0
             n = len(project.stages) if project else 0
-            print(f"ok    {slug} ({n} stages, {graded} graded, weight {project.weight if project else 0})")
+            deps = f", {len(project.dependencies)} dependencies" if project and project.dependencies else ""
+            print(f"ok    {slug} ({n} stages, {graded} graded, weight {project.weight if project else 0}{deps})")
         for w in warnings:
             warned = True
             print(f"  warning: {w}")

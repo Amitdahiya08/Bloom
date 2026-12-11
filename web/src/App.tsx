@@ -1,10 +1,11 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { createBrowserRouter, Link, Navigate, NavLink, Outlet, useLocation, useRouteError } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Flower2, Home as HomeIcon, Map, Settings as SettingsIcon, Sprout } from "lucide-react";
-import { api, isMock, type State } from "./api.ts";
-import { applyTheme } from "./theme.ts";
-import { RewardProvider } from "./rewards.tsx";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Flower2, Home as HomeIcon, Map, Moon, Settings as SettingsIcon, Sprout } from "lucide-react";
+import { api, isMock, isUltimateMode, post, type Look, type Settings, type State } from "./api.ts";
+import { applyMode } from "./theme.ts";
+import { RewardProvider, useReveal } from "./rewards.tsx";
+import { Starfield } from "./components/Midnight.tsx";
 import { AskAI } from "./components/AskAI.tsx";
 import { ErrorState, Loading } from "./components/ui.tsx";
 import { HeartFlame, Logo } from "./components/Art.tsx";
@@ -21,6 +22,19 @@ import { PreviewBanner } from "./components/Preview.tsx";
 
 export const useAppState = () => useQuery({ queryKey: ["state"], queryFn: () => api<State>("/state") });
 
+/** True for the Midnight Bloom projects: their pages use "mission" copy for a capable engineer. */
+export function useIsMission(slug: string, detail?: { tier?: string; ultimate?: boolean } | null) {
+  const { data } = useAppState();
+  return !!detail?.ultimate || detail?.tier === "ultimate" || !!data?.ultimate?.projects.some((p) => p.slug === slug);
+}
+
+/** True when the app is wearing Midnight Bloom right now (not while its reveal is still playing). */
+export function useNight() {
+  const { data } = useAppState();
+  const { holding } = useReveal();
+  return isUltimateMode(data) && !holding;
+}
+
 const NAV = [
   { to: "/", label: "Home", icon: HomeIcon, end: true },
   { to: "/journey", label: "Journey", icon: Map, end: false },
@@ -28,12 +42,58 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: SettingsIcon, end: false },
 ];
 
+/**
+ * One-click switch between the classic pink look and Midnight Bloom, shown once
+ * Midnight Bloom is unlocked. It only changes settings.look ("classic" or "auto");
+ * the data is the same in both looks, and the reveal never replays from here.
+ */
+function LookToggle({ state }: { state: State }) {
+  const qc = useQueryClient();
+  const look: Look = state.settings.look ?? "auto";
+  const set = useMutation({
+    mutationFn: (next: Look) => post<Settings>("/settings", { ...state.settings, look: next }),
+    onMutate: (next) => {
+      // Switch at once; the server confirms (state.mode) when the refetch lands.
+      qc.setQueryData<State>(["state"], (old) => (old ? { ...old, settings: { ...old.settings, look: next }, mode: next === "auto" ? "ultimate" : "classic" } : old));
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["state"] }),
+  });
+  const name = state.ultimate?.name ?? "Midnight Bloom";
+  const opt = (value: Look, label: string, icon: ReactNode) => {
+    const on = look === value;
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={label}
+        title={on ? `${label} look` : `Switch to the ${label} look`}
+        disabled={set.isPending}
+        onClick={() => !on && set.mutate(value)}
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold transition ${on ? "bg-white text-rose-600 shadow-sm dark:bg-plum-800 dark:text-rose-200" : "text-plum-500 hover:text-rose-600 dark:text-plum-300 dark:hover:text-rose-300"}`}
+      >
+        {icon}
+        <span className="hidden lg:inline">{label}</span>
+      </button>
+    );
+  };
+  return (
+    <div role="radiogroup" aria-label="Look" className="flex items-center rounded-full bg-blush-100/80 p-0.5 dark:bg-plum-900">
+      {opt("classic", "Classic", <Flower2 size={14} />)}
+      {opt("auto", name, <Moon size={14} />)}
+    </div>
+  );
+}
+
 function Layout() {
   const state = useAppState();
   const loc = useLocation();
+  const { holding } = useReveal();
+  // Midnight Bloom waits for its reveal to finish before the whole app changes.
+  const night = isUltimateMode(state.data) && !holding;
   useEffect(() => {
-    if (state.data) applyTheme(state.data.settings.theme);
-  }, [state.data?.settings.theme]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (state.data) applyMode(night ? "ultimate" : "classic", state.data.settings.theme);
+  }, [state.data?.settings.theme, night]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
@@ -58,10 +118,12 @@ function Layout() {
     `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-bold transition ${isActive ? "bg-white text-rose-600 shadow-sm dark:bg-plum-800 dark:text-rose-300" : "text-plum-600 hover:text-rose-600 dark:text-plum-300 dark:hover:text-rose-300"}`;
   return (
     <div className="min-h-screen pb-24 sm:pb-10">
+      {night && <Starfield />}
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-blush-200/70 bg-blush-50/80 backdrop-blur-md dark:border-plum-800 dark:bg-plum-950/80">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5 text-sm">
           <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
             <Logo size={26} /> Bloom
+            {night && <span className="hidden rounded-full border border-[#f2c66d]/40 px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-[#f2c66d] min-[420px]:inline">Midnight</span>}
           </Link>
           <nav className="ml-4 hidden gap-1 rounded-full bg-blush-100/70 p-1 sm:flex dark:bg-plum-900">
             {NAV.map((n) => (
@@ -71,7 +133,8 @@ function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            {isMock() && <span className="chip bg-lav-100 text-lav-500 dark:bg-plum-800">mock data</span>}
+            {s.ultimate && <LookToggle state={s} />}
+            {isMock() && <span className="chip hidden bg-lav-100 text-lav-500 sm:inline-flex dark:bg-plum-800">mock data</span>}
             {s.preview && (
               <Link to="/settings#preview" className="chip bg-peach-100 text-plum-700 dark:bg-plum-800 dark:text-peach-200" title="Preview mode: your real progress is safe and hidden">
                 Preview

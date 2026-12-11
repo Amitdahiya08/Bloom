@@ -1,0 +1,27 @@
+nudge: What exact bytes does the provider sign, and which column already makes "credit this payment once" impossible to break?
+approach: >-
+  webhooks.sign = hmac.new(secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256).hexdigest().
+  verify parses the timestamp (WebhookRejected on ValueError), rejects abs(now - ts) > 300, then
+  compare_digest. The view reads request.body first, verifies with now=int(time.time()), parses JSON,
+  ignores other types and calls record_captured_payment, which uses the payment id as the journal's
+  unique reference. reconcile() annotates journals and wallets with Sum of entries and lists mismatches;
+  the command raises CommandError unless report.ok.
+almost: |
+  def verify(payload: bytes, *, timestamp: str, signature: str, secret: str, now: int) -> None:
+      try:
+          sent_at = int(timestamp)
+      except ValueError:
+          raise WebhookRejected("Missing or unreadable X-Petal-Timestamp.") from None
+      if abs(now - sent_at) > ___:
+          raise WebhookRejected("This webhook is too old. Possible replay.")
+      if not hmac.___(sign(payload, sent_at, secret), signature):
+          raise WebhookRejected("The signature does not match.")
+
+
+  def drifted_wallets() -> list[dict]:
+      wallets = Wallet.objects.annotate(from_entries=Sum("___"))
+      return [
+          {"wallet": w.pk, "cached": w.balance, "from_entries": w.from_entries or 0}
+          for w in wallets
+          if w.balance != (w.from_entries or ___)
+      ]

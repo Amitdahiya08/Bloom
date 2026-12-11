@@ -24,7 +24,10 @@ XP = {
     "recall": 15,
     "project_complete": 250,
     "tier_reached": 500,
+    "dsa_today": 40,  # DSA Daily: today's problem
+    "dsa_other": 25,  # DSA Daily: any other problem from the list
 }
+ULTIMATE_SKILLS = ("infra", "ai")  # journey skills that only Midnight Bloom grows; hidden before it opens
 ENDOWED_PERCENT = 3  # creating the workspace: the bar never starts empty
 SHIELD_EVERY_DAYS = 7
 MAX_SHIELDS = 2
@@ -32,6 +35,11 @@ COMEBACK_GAP_DAYS = 3
 DEFAULT_DAILY_GOAL = 60
 NO_HINTS_BADGE_COUNT = 5
 QUIZ_WHIZ_RUN = 10
+DSA_COUNT_BADGES = (25, 50)  # dsa-25, dsa-50
+DSA_STREAK_BADGE_DAYS = 7  # dsa-streak-7
+DSA_RECENT = 10  # solved problems listed under "recent"
+DSA_NOTE_MAX = 200
+DSA_MINUTES_MAX = 600
 
 
 # ---------------------------------------------------------------------------- meter
@@ -44,24 +52,34 @@ def project_complete(project: Project, passed: Passed) -> bool:
 
 
 def meter_percent(content: Content, passed: Passed, workspace_created: bool) -> int:
-    """0–100. Endowed 3% for the workspace, the other 97% is earned stage weight.
-    Rounded down, so 100 means everything is truly done."""
+    """0–100. Endowed 3% for the workspace, the other 97% is earned stage weight of
+    the classic tiers (ultimate projects never count here, so finishing tier-3 reads
+    100%). Rounded down, so 100 means everything is truly done."""
     if not workspace_created:
         return 0
-    total = sum(p.weight for p in content.ordered)
+    total = sum(p.weight for p in content.classic)
     if total == 0:
         return ENDOWED_PERCENT
-    earned = sum(s.weight for p in content.ordered for s in p.stages if (p.slug, s.slug) in passed)
+    earned = sum(s.weight for p in content.classic for s in p.stages if (p.slug, s.slug) in passed)
     if earned >= total:
         return 100
     return min(99, math.floor(ENDOWED_PERCENT + (100 - ENDOWED_PERCENT) * earned / total))
 
 
-def skill_percents(content: Content, passed: Passed) -> list[dict]:
+def skill_percents(content: Content, passed: Passed, ultimate: bool = False) -> list[dict]:
+    """Per-skill percents for the radar. Classic (default): the classic projects, and
+    only skills they use or that no project uses, so an ultimate-only skill (infra,
+    ai) never shows before the secret level opens. ultimate=True: the ultimate
+    projects and only the skills they use."""
+    projects = content.ultimate if ultimate else content.classic
+    used = {k for p in projects for s in p.stages for k in s.weights}
+    anywhere = {k for p in content.ordered for s in p.stages for k in s.weights}
     out = []
     for skill in content.journey.skills:
+        if skill.key not in used and (ultimate or skill.key in anywhere or skill.key in ULTIMATE_SKILLS):
+            continue
         total = earned = 0
-        for p in content.ordered:
+        for p in projects:
             for s in p.stages:
                 w = s.weights.get(skill.key, 0)
                 total += w
@@ -93,8 +111,29 @@ def tier_statuses(content: Content, passed: Passed) -> list[TierStatus]:
 
 
 def current_tier(statuses: list[TierStatus]) -> TierStatus | None:
-    """The first tier not yet reached (None once all are)."""
-    return next((t for t in statuses if not t.reached), None)
+    """The first classic tier not yet reached (None once all are). The ultimate tier
+    is never "current": it has its own meter."""
+    return next((t for t in statuses if not t.reached and not t.tier.ultimate), None)
+
+
+def ultimate_unlocked(content: Content, passed: Passed) -> bool:
+    """Midnight Bloom opens when every classic tier (tier-3 last) is reached."""
+    j = content.journey
+    if j.ultimate is None or j.ultimate_tier is None:
+        return False
+    return all(t.reached for t in tier_statuses(content, passed) if not t.tier.ultimate)
+
+
+def ultimate_percent(content: Content, passed: Passed) -> int:
+    """The ultimate meter: passed weight / total weight of the ultimate projects.
+    100 only when the ultimate tier is truly reached (every listed project done)."""
+    projects = content.ultimate
+    total = sum(p.weight for p in projects)
+    if total == 0:
+        return 0
+    earned = sum(s.weight for p in projects for s in p.stages if (p.slug, s.slug) in passed)
+    complete = len(projects) == len(content.journey.ultimate_order) and earned >= total
+    return 100 if complete else min(99, math.floor(100 * earned / total))
 
 
 def level_for(levels: list[Level], percent: int) -> tuple[Level, Level | None]:
@@ -148,6 +187,20 @@ def compute_streak(active_days: Iterable[date], today: date) -> Streak:
     return s
 
 
+def day_streak(days: Iterable[date], today: date) -> tuple[int, int]:
+    """(current, best) run of consecutive days, no shields (the DSA streak).
+    Today not done yet never breaks it: the day is not over."""
+    ds = sorted(set(d for d in days if d <= today))
+    best = run = 0
+    prev: date | None = None
+    for d in ds:
+        run = run + 1 if prev is not None and (d - prev).days == 1 else 1
+        best = max(best, run)
+        prev = d
+    current = run if prev is not None and (today - prev).days <= 1 else 0
+    return current, best
+
+
 def comeback(active_days: Iterable[date], today: date) -> bool:
     """Her last active day was 3+ days ago (and she has been active before)."""
     days = [d for d in active_days if d <= today]
@@ -182,6 +235,7 @@ class Badge:
     title: str
     description: str
     project: str | None = None  # project badges stay hidden until the project is visible
+    secret: bool = False  # Midnight Bloom badges stay hidden until it opens
 
 
 FIXED_BADGES = [
@@ -198,15 +252,29 @@ FIXED_BADGES = [
     Badge("early-bird", "Early bird", "Learned between 5 am and 8 am."),
     Badge("comeback-queen", "Comeback queen", "Came back after a few days away. That takes strength."),
     Badge("clean-coder", "Clean coder", "Passed every clean-code (quality) stage."),
+    Badge("dsa-first", "First solve", "Solved your first DSA Daily problem."),
+    Badge("dsa-streak-7", "Problem-a-day week", f"Solved a DSA problem {DSA_STREAK_BADGE_DAYS} days in a row."),
+    Badge("dsa-25", "Pattern spotter", f"Solved {DSA_COUNT_BADGES[0]} NeetCode problems."),
+    Badge("dsa-50", "Pattern pro", f"Solved {DSA_COUNT_BADGES[1]} NeetCode problems."),
+    Badge("dsa-all", "NeetCode cleared", "Solved every Easy and Medium problem of the NeetCode 150."),
+]
+
+SECRET_BADGES = [
+    Badge("midnight", "Midnight Bloom", "You found the secret level.", secret=True),
+    Badge("standout", "Standout engineer", "You shipped all three standout projects.", secret=True),
 ]
 
 
 def badge_catalog(content: Content) -> list[Badge]:
     out = list(FIXED_BADGES)
-    for t in content.journey.tiers:
+    for t in content.journey.classic_tiers:
         out.append(Badge(t.key, f"{t.package} ready" if "LPA" in t.package else t.name, t.headline))
-    for p in content.ordered:
+    for p in content.classic:
         out.append(Badge(f"project-{p.slug}", f"{p.name} bloomed", f"You finished {p.name}.", project=p.slug))
+    if content.journey.ultimate is not None:
+        out.extend(SECRET_BADGES)
+        for p in content.ultimate:
+            out.append(Badge(f"project-{p.slug}", f"{p.name} shipped", f"You finished {p.name}, a standout project.", project=p.slug, secret=True))
     return out
 
 
@@ -227,6 +295,11 @@ class BadgeFacts:
     reached_tiers: set[str] = field(default_factory=set)
     quality_total: int = 0
     quality_passed: int = 0
+    ultimate_unlocked: bool = False
+    ultimate_complete: bool = False
+    dsa_solved: int = 0
+    dsa_total: int = 0
+    dsa_best_streak: int = 0
 
 
 def earned_badges(facts: BadgeFacts, catalog: list[Badge]) -> set[str]:
@@ -245,6 +318,13 @@ def earned_badges(facts: BadgeFacts, catalog: list[Badge]) -> set[str]:
         "early-bird": any(5 <= t.hour < 8 for t in facts.event_times),
         "comeback-queen": facts.returned_after_gap,
         "clean-coder": facts.quality_total > 0 and facts.quality_passed >= facts.quality_total,
+        "dsa-first": facts.dsa_solved >= 1,
+        "dsa-streak-7": facts.dsa_best_streak >= DSA_STREAK_BADGE_DAYS,
+        "dsa-25": facts.dsa_solved >= DSA_COUNT_BADGES[0],
+        "dsa-50": facts.dsa_solved >= DSA_COUNT_BADGES[1],
+        "dsa-all": facts.dsa_total > 0 and facts.dsa_solved >= facts.dsa_total,
+        "midnight": facts.ultimate_unlocked,
+        "standout": facts.ultimate_complete,
     }
     for b in catalog:
         if b.key in rules:
@@ -274,6 +354,8 @@ class Snapshot:
     goal: int
     badges: set[str]
     percent: int
+    ultimate_unlocked: bool = False
+    ultimate_level_index: int = -1  # -1 while Midnight Bloom is closed
 
 
 def build_reward(
@@ -295,6 +377,14 @@ def build_reward(
     if after.level_index > before.level_index:
         lv = journey.levels[after.level_index]
         level_up = {"key": lv.key, "title": lv.title, "line": lv.line}
+    elif journey.ultimate and before.ultimate_unlocked and after.ultimate_level_index > before.ultimate_level_index:
+        # Inside Midnight Bloom the classic level is already Full Bloom; level_up
+        # then reports the new ultimate level (same shape).
+        lv = journey.ultimate.levels[after.ultimate_level_index]
+        level_up = {"key": lv.key, "title": lv.title, "line": lv.line}
+    ultimate_up = None
+    if journey.ultimate and after.ultimate_unlocked and not before.ultimate_unlocked:
+        ultimate_up = {"name": journey.ultimate.name, "tagline": journey.ultimate.tagline, "reveal": journey.ultimate.reveal}
     tier_up = None
     for t in journey.tiers:
         if t.key in after.reached_tiers and t.key not in before.reached_tiers:
@@ -320,4 +410,5 @@ def build_reward(
         "streak": streak.public(),
         "goal_met_now": before.today_xp < after.goal <= after.today_xp,
         "meter_percent": after.percent,
+        "ultimate_unlocked": ultimate_up,
     }

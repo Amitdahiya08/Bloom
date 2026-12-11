@@ -2,7 +2,7 @@
 
 Bloom is Forge's little sister (Forge lives at `~/Desktop/forge`; read its `apps/web` for the UI we copy). Bloom is a local, single-user learning app that grows a Python beginner into an entry-level software engineer by building cute Django projects. It runs on **Windows and macOS** with one command and **no Docker and no Node** for learners.
 
-Read with: `docs/CURRICULUM.md` (what is taught), `docs/CONTENT-GUIDE.md` (how content is written), `content/journey.yml` (tiers, levels, skills).
+Read with: `docs/CURRICULUM.md` (what is taught), `docs/CONTENT-GUIDE.md` (how content is written), `content/journey.yml` (tiers, levels, skills), `docs/ULTIMATE.md` (Midnight Bloom, project dependencies, DSA Daily: the details behind the short notes below).
 
 ## 1. Shape of the repo
 
@@ -70,6 +70,8 @@ url_prefix: /diary/
 outcomes:                   # 3–6 "you will be able to" lines
   - Build web pages with Django views, URLs and templates
 skills: [web, data, tools]  # journey.yml skill keys this project grows
+dependencies: []            # optional PyPI requirements, e.g. ["redis>=5.2,<7"]: plain name[extras] + version
+                            # specifiers only (no URLs, paths, markers, options); installed with `uv add` on Start
 stages:
   - slug: 01-hello-django   # must equal the folder name
     name: Hello, Django
@@ -119,13 +121,17 @@ Tables (suggested): `learner(id=1, name, why, target_package, daily_goal_xp, cre
 
 **XP** (rewards.py, one place to tune): welcome done 30, workspace created 50, lesson read 20, quiz correct answer 5 (first attempt only), stage passed 100 (+30 if passed on the first run, +20 if no hints used), self-checked stage done 60, recall read 15, project complete 250, tier reached 500. `day` is the learner's local date.
 
-**Engineer meter**: percent = earned weight / total weight of all stages in the journey, where a stage's weight = sum of its `weights` and it counts once passed. Plus an "endowed" 3% for creating the workspace, so the bar never starts empty. Per-skill percents for the radar = earned/total for that skill. Record today's percent in `meter_history` on every change. Level = highest `journey.levels` entry with `at <= percent`. Tier progress = passed weight within the current tier's projects / that tier's total weight.
+**Engineer meter**: percent = earned weight / total weight of all stages in the classic tiers (ultimate projects never count, so finishing tier-3 reads 100% Full Bloom), where a stage's weight = sum of its `weights` and it counts once passed. Plus an "endowed" 3% for creating the workspace, so the bar never starts empty. Per-skill percents for the radar = earned/total for that skill. Record today's percent in `meter_history` on every change. Level = highest `journey.levels` entry with `at <= percent`. Tier progress = passed weight within the current tier's projects / that tier's total weight.
+
+**Midnight Bloom** (docs/ULTIMATE.md section 4): the tier with `ultimate: true` (always last) and the journey's `ultimate:` block (name, tagline, reveal, levels) open when every classic tier is reached; all its projects unlock at once. Its own meter = passed weight / total ultimate weight (100 only when every listed ultimate project exists and is done), with the ultimate levels. Setting `look`: `auto` (default; `state.mode` becomes `"ultimate"` once open) or `classic`.
+
+**DSA Daily** (docs/ULTIMATE.md section 5): `content/dsa/neetcode150.yml` (NeetCode 150, Easy and Medium only). Tables `dsa_daily(day, slug, swapped, assigned_at)` and `dsa_solved(slug, solved_at, day, minutes, note, daily)`. Today's problem = first unsolved in roadmap order, stored per local day; one swap a day. XP 40 for today's problem, 25 for another (it counts toward the daily goal and streak). DSA streak = consecutive days with a solved problem (no shields).
 
 **Streak**: consecutive local days with at least one event that earns XP. **Streak shield**: earned at every 7-day streak (max 2 held); one missed day is covered automatically by a shield. **Daily goal**: `daily_goal_xp` (default 60: one lesson + quiz, or one stage). **Comeback**: last activity 3+ days ago → `comeback: true` in state and the UI suggests a 5-minute warm-up (the recall notes of her last passed stage); no streak-loss shaming, ever.
 
-**Badges** (key, title, how): `first-steps` (welcome done), `studio-built` (workspace created), `first-green` (first stage passed), `first-try` (a stage passed on its first run), `no-hints` (5 stages passed without hints), `quiz-whiz` (10 correct quiz answers in a row), `streak-3`, `streak-7`, `streak-30`, `night-owl` (activity 22:00–04:00), `early-bird` (05:00–08:00), `comeback-queen` (activity after a 3+ day gap), `project-<slug>` for each project, `tier-1`, `tier-2`, `tier-3`, `clean-coder` (every (quality) stage passed). Badges are shown as cute "charms"; unearned ones are silhouettes with only their title.
+**Badges** (key, title, how): `first-steps` (welcome done), `studio-built` (workspace created), `first-green` (first stage passed), `first-try` (a stage passed on its first run), `no-hints` (5 stages passed without hints), `quiz-whiz` (10 correct quiz answers in a row), `streak-3`, `streak-7`, `streak-30`, `night-owl` (activity 22:00–04:00), `early-bird` (05:00–08:00), `comeback-queen` (activity after a 3+ day gap), `project-<slug>` for each project, `tier-1`, `tier-2`, `tier-3`, `clean-coder` (every classic (quality) stage passed), `dsa-first`, `dsa-streak-7`, `dsa-25`, `dsa-50`, `dsa-all`, and, hidden until Midnight Bloom opens, `midnight`, `standout` (every ultimate project done) and the ultimate `project-<slug>` charms. Badges are shown as cute "charms"; unearned ones are silhouettes with only their title.
 
-Every mutating endpoint returns a **reward** object: `{ "xp": 25, "total_xp": 1340, "badges": [{key,title,description}], "level_up": null | {key,title,line}, "tier_up": null | {key,name,package,headline,unlocked_message}, "project_complete": null | {slug,name}, "streak": {current, best, shields}, "goal_met_now": bool }`. The UI turns it into confetti, toasts and the big tier celebration.
+Every mutating endpoint returns a **reward** object: `{ "xp": 25, "total_xp": 1340, "badges": [{key,title,description}], "level_up": null | {key,title,line}, "tier_up": null | {key,name,package,headline,unlocked_message}, "project_complete": null | {slug,name}, "streak": {current, best, shields}, "goal_met_now": bool, "meter_percent": int, "ultimate_unlocked": null | {name, tagline, reveal} }`. `ultimate_unlocked` is set on the action that reaches tier-3. Inside Midnight Bloom `level_up` reports a new ultimate level (same shape). The UI turns it into confetti, toasts and the big tier celebration.
 
 ## 5. Hidden length (core product rule)
 
@@ -133,11 +139,12 @@ The learner must feel the journey is short and always nearly done. The API there
 - `GET /api/journey` returns: every tier's `name`, `package`, `headline` and the learner's progress percent to it (no project counts); projects that are started or complete; the **next** project only as a teaser `{ "teaser": true, "hint": "A new project blooms when you finish Petal Diary" }` (no name). `promise` is sent in full (what she will be able to do, never how long).
 - `GET /api/projects/<slug>` (403 if locked) returns done stages, the current stage, and **one** next stage as `{ locked: true, name }`; no total count. Never send "stage 3 of 7".
 - Tier progress is shown as a percent ("78% of the way to Entry-level SDE"), never as remaining projects.
+- Midnight Bloom is a secret until tier-3 is reached: no tier, project, level, skill or charm of it appears before, and the last classic project has no teaser.
 - Unlock rules: project 1 is open after the workspace exists. A stage unlocks when the previous one is passed. The next project unlocks when the current project's last stage is passed.
 
 ## 5a. Preview mode
 
-Settings → Preview mode lets anyone look around the whole app. Turning it on builds a fresh `data/preview.db` with the entire journey done (every stage passed over the last weeks, meter history, charms, tiers) and the engine reads and writes that database instead of `data/bloom.db`. Real progress in `bloom.db` is never written while preview is on; turning preview off switches back and deletes `preview.db`. The on/off flag is stored in `bloom.db` settings, so it survives restarts. Actions that touch her studio (create, start project, run checks, studio commands) and reset answer 409 in preview. `state.preview` and `settings.preview` say whether it is on; the UI shows a banner with "Back to my progress".
+Settings → Preview mode lets anyone look around the whole app. Turning it on builds a fresh `data/preview.db` with the classic journey done (every stage passed over the last weeks, meter history, charms, tiers), Midnight Bloom open with partial progress (the first ultimate project two stages in, the second started, the rest ready; unwritten ones skipped) and ~30 DSA problems solved over recent days with today's left unsolved and the engine reads and writes that database instead of `data/bloom.db`. Real progress in `bloom.db` is never written while preview is on; turning preview off switches back and deletes `preview.db`. The on/off flag is stored in `bloom.db` settings, so it survives restarts. Actions that touch her studio (create, start project, run checks, studio commands) and reset answer 409 in preview. `state.preview` and `settings.preview` say whether it is on; the UI shows a banner with "Back to my progress".
 
 The UI never falls back to fake data on its own: the dev-only fixture mode runs only with `VITE_MOCK=1` or `?mock`.
 
@@ -157,11 +164,11 @@ If the result file is missing, the runner reports `phase: "crash"` with the last
 
 | Method & path | Does |
 |---|---|
-| `GET /api/state` | `{ learner|null, settings, workspace:{path,exists,ready,python_ok}, xp, level:{key,title,line,next:{title,at}|null}, meter:{percent, skills:[{key,label,percent}], tier:{key,name,package,percent}|null}, streak:{current,best,shields,today_done}, today:{xp,goal,met}, comeback:bool, next_action:{kind:"welcome"|"create-workspace"|"lesson"|"quiz"|"build"|"recall"|"start-project"|"celebrate", project, stage, label} , site:{running,url} }` |
+| `GET /api/state` | `{ preview, mode:"classic"|"ultimate", ultimate:null|{name,tagline,percent,level:{key,title,line,next},projects:[{slug,name,status,percent}],complete,skills}, dsa:{today_title,today_done,solved,streak:{current,best}}, learner|null, settings, workspace:{path,exists,ready,python_ok}, xp, level:{key,title,line,next:{title,at}|null}, meter:{percent, skills:[{key,label,percent}], tier:{key,name,package,percent}|null}, streak:{current,best,shields,today_done}, today:{xp,goal,met}, comeback:bool, next_action:{kind:"welcome"|"create-workspace"|"lesson"|"quiz"|"build"|"recall"|"start-project"|"celebrate", project, stage, label} , site:{running,url} }` |
 | `POST /api/learner` | `{name, why, target_package, daily_goal_xp}` (welcome) → state + reward |
-| `GET /api/journey` | tiers + visible projects + teaser + promise (section 5) |
+| `GET /api/journey` | tiers + visible projects + teaser + promise + `levels` (section 5); once Midnight Bloom is open also the ultimate tier and `ultimate: {name,tagline,reveal,levels}` (else `null`) |
 | `GET /api/projects/{slug}` | project meta, `intro_md`, visible stages with per-step status (`lesson`, `quiz`, `build`, `recall`: `"done"|"todo"`), `started` |
-| `POST /api/projects/{slug}/start` | scaffold into workspace → reward |
+| `POST /api/projects/{slug}/start` | scaffold into workspace, then `uv add` its `dependencies` → reward + `copied`, `skipped`, `dependencies: null|{ok,command,log,skipped}`; a failed install is `{error, fix, log, command}` (502/504) and the project is not marked started |
 | `GET /api/projects/{slug}/stages/{stage}` | `{ name, graded, lesson:{title,summary,minutes,md}, quiz:[{q,options}] (no answers), quiz_state, brief_md, done_when:[…] (for self-checked), hints_revealed:{nudge?,approach?,almost?}, recall_md, status, last_run, prev, next }` |
 | `POST …/lesson-done` | reward |
 | `POST …/quiz` `{index, answer}` | `{correct, answer, why, reward}` |
@@ -176,7 +183,10 @@ If the result file is missing, the runner reports `phase: "crash"` with the last
 | `POST /api/workspace/command` `{name, username?, password?, email?}` | `{ok, command, output}` |
 | `POST /api/workspace/open` | open folder |
 | `GET /api/site` · `POST /api/site/start` · `POST /api/site/stop` | her running site + last output lines |
-| `GET/POST /api/settings` | `{theme: light|dark|system, workspace_path, sound: bool, ai: chatgpt|claude}` |
+| `GET/POST /api/settings` | `{theme: light|dark|system, workspace_path, sound: bool, ai: chatgpt|claude, look: auto|classic}` |
+| `GET /api/dsa` | `{today:null|{slug,title,difficulty,category,url,solved,swapped}, stats:{solved,easy,medium,streak:{current,best},today_done}, categories:[{name,solved,total}], recent:[{slug,title,difficulty,day,minutes,note}]}` |
+| `POST /api/dsa/solve` `{slug, minutes?, note?}` | reward + `dsa` (the GET payload); solving again earns 0 |
+| `POST /api/dsa/swap` | the new `today`; 409 if already swapped today, already solved, or nothing left |
 | `POST /api/preview` `{on}` | preview mode on/off (section 5a) → state |
 | `POST /api/reset` `{confirm:"RESET"}` | wipe progress (not the workspace) |
 | `GET /api/health` | `{ok, uv, version}` |

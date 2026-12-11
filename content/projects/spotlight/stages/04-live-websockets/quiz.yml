@@ -1,0 +1,33 @@
+questions:
+- q: Why does a live dashboard use a WebSocket instead of polling every 2 seconds?
+  options:
+  - Polling is not allowed by browsers
+  - With a WebSocket the server pushes the moment something happens over one open connection, while polling sends mostly empty requests and is late by up to the interval
+  - WebSockets do not need a server
+  - Polling cannot send JSON
+  answer: 1
+  why: Polling wastes requests and adds delay; a WebSocket keeps one connection open so the server can speak first, instantly.
+- q: A like is processed by a Celery worker, but Mina's socket is held by web server 3. What gets the message there?
+  options:
+  - The worker opens its own WebSocket to Mina's browser
+  - The InMemoryChannelLayer, which is shared by all machines
+  - A Redis channel layer, through which any process can group_send to the group that Mina's consumer joined
+  - Nothing; workers cannot send live updates
+  answer: 2
+  why: The in-memory layer only works inside one process. A Redis channel layer connects every web server and worker, which is what lets real-time systems scale horizontally.
+- q: 'A message {"type": "live.event", "payload": {...}} is sent to a group. Which consumer method handles it?'
+  options:
+  - live_event
+  - receive_json
+  - liveEvent
+  - connect
+  answer: 0
+  why: Channels replaces the dots in the type with underscores and calls the method with that name.
+- q: Mina's phone was offline when a new post was pushed. Why does Spotlight still find it in her notifications?
+  options:
+  - The channel layer stores every message forever
+  - The browser downloads missed messages from Redis on reconnect automatically
+  - It does not; the notification is lost
+  - Live pushes are best-effort, so notifications are also saved in the database, which stays the source of truth
+  answer: 3
+  why: The socket is the fast path; the database row is what the notifications endpoint reads, so nothing is lost when a push is missed.

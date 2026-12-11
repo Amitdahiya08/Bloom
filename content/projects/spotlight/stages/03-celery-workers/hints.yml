@@ -1,0 +1,26 @@
+nudge: Which line in the view should stop doing the work and only send a message, and when exactly may the fan-out message be sent?
+approach: >-
+  studio/celery.py creates Celery("studio"), reads CELERY_ settings from Django and autodiscovers tasks;
+  studio/__init__.py imports it. tasks.py has two @shared_task functions that only call services.
+  notify_followers loads the post, lists the creator's followers, bulk_creates notifications with
+  ignore_conflicts=True and returns the follower count. The events action calls process_event.delay; perform_create
+  wraps fan_out_new_post.delay in transaction.on_commit. A detail action on CreatorViewSet lists notifications.
+almost: |
+  # studio/celery.py
+  app = Celery("studio")
+  app.config_from_object("django.conf:settings", namespace="___")
+  app.autodiscover_tasks()
+
+
+  # spotlight/services.py
+  def notify_followers(post_id: int) -> int:
+      post = Post.objects.get(pk=post_id)
+      follower_ids = Follow.objects.filter(creator_id=post.creator_id).values_list("___", flat=True)
+      Notification.objects.bulk_create(
+          [Notification(recipient_id=fid, post=post) for fid in follower_ids], ___=True
+      )
+      return len(follower_ids)
+
+
+  # spotlight/views.py, in perform_create
+  transaction.on_commit(lambda: tasks.fan_out_new_post.___(post.id))

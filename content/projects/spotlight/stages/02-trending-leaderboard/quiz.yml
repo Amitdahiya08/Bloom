@@ -1,0 +1,33 @@
+questions:
+- q: Why keep a running score in a sorted set instead of counting likes with SQL on every request?
+  options:
+  - The sorted set is updated in O(log N) per event and reads the top K without scanning every event, while the query re-reads all events each time
+  - SQL cannot count
+  - Sorted sets are stored on disk, so they are safer
+  - Redis sorts things alphabetically, which is what trending needs
+  answer: 0
+  why: Precomputing the score on write turns an expensive read (scan and sort everything) into a cheap one, which is exactly what a hot page needs.
+- q: A post got 2 likes two hours ago and nothing since. With buckets per hour and DECAY = 0.5, what is its trending score now?
+  options:
+  - '10'
+  - '5'
+  - '0'
+  - '2.5'
+  answer: 3
+  why: 2 likes are 10 points, in the bucket two hours back, weighted 0.5 ** 2 = 0.25, so 10 x 0.25 = 2.5.
+- q: Why does the code run ZUNIONSTORE, ZREVRANGE and DELETE in one pipeline?
+  options:
+  - Pipelines make Redis store data on disk
+  - One network round trip instead of three, and as a MULTI/EXEC transaction no other client's commands run in between
+  - Redis refuses ZREVRANGE outside a pipeline
+  - It sorts the results alphabetically
+  answer: 1
+  why: Pipelines save round trips; redis-py pipelines also wrap the commands in MULTI/EXEC, so another request cannot overwrite the temporary key halfway through.
+- q: Why does the view call clock.now() through the module instead of importing now directly?
+  options:
+  - It is faster
+  - Django requires it
+  - mock.patch("spotlight.clock.now") replaces the name in the clock module, and only code that looks it up there at call time sees the test's time
+  - Imported functions cannot return floats
+  answer: 2
+  why: 'Patch where it is looked up: from spotlight.clock import now copies the real function into your module, so the patch would not reach it.'

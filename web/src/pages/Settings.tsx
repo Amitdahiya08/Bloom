@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellOff, CheckCircle2, CircleAlert, Monitor, Moon, Sun } from "lucide-react";
-import { api, post, type AiTarget, type Health, type Settings, type Theme } from "../api.ts";
+import { Bell, BellOff, CheckCircle2, CircleAlert, Flower2, Monitor, Moon, Sparkles, Sun } from "lucide-react";
+import { api, post, type AiTarget, type Health, type Look, type Settings, type Theme } from "../api.ts";
+import { useReveal } from "../rewards.tsx";
 import { useAppState } from "../App.tsx";
 import { applyTheme } from "../theme.ts";
 import { chime } from "../sound.ts";
@@ -44,6 +45,7 @@ export function SettingsPage() {
   const { data: s } = useAppState();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { replay } = useReveal();
   const health = useQuery({ queryKey: ["health"], queryFn: () => api<Health>("/health") });
   const [path, setPath] = useState<string | null>(null);
   const [confirm, setConfirm] = useState("");
@@ -72,9 +74,31 @@ export function SettingsPage() {
         <h1 className="text-3xl font-bold">Make Bloom yours</h1>
       </div>
 
+      {s.ultimate && (
+        <section className="card space-y-3 p-5">
+          <div>
+            <p className="mb-1 font-bold">Look</p>
+            <p className="muted mb-2 text-sm">You unlocked {s.ultimate.name}. Keep its night look, or go back to the classic pink one. Your projects and progress are the same either way.</p>
+            <Segmented<Look>
+              label="Look"
+              value={st.look ?? "auto"}
+              onChange={(look) => save.mutate({ look })}
+              options={[
+                { value: "auto", label: s.ultimate.name, icon: <Moon size={14} /> },
+                { value: "classic", label: "Classic pink", icon: <Flower2 size={14} /> },
+              ]}
+            />
+          </div>
+          <button className="btn-soft" onClick={replay}>
+            <Sparkles size={16} /> Replay the reveal
+          </button>
+        </section>
+      )}
+
       <section className="card space-y-5 p-5">
         <div>
           <p className="mb-2 font-bold">Theme</p>
+          {s.mode === "ultimate" && <p className="muted mb-2 text-sm">{s.ultimate?.name ?? "Midnight Bloom"} is always night. This applies when you use the classic look.</p>}
           <Segmented<Theme>
             label="Theme"
             value={st.theme}

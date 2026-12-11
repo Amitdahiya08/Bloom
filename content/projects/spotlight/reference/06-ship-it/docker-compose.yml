@@ -1,0 +1,42 @@
+# The whole Spotlight system on one machine: Redis, the web server and a Celery worker.
+# Start everything:  docker compose up --build      Stop:  docker compose down
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  web:
+    build: .
+    command: sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p 8000 studio.asgi:application"
+    ports:
+      - "8000:8000"
+    environment:
+      SPOTLIGHT_REDIS_URL: redis://redis:6379/0
+      SPOTLIGHT_CELERY_EAGER: "0"
+      DJANGO_DB_PATH: /data/db.sqlite3
+    volumes:
+      - studio-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: celery -A studio worker --loglevel=INFO --concurrency=2
+    environment:
+      SPOTLIGHT_REDIS_URL: redis://redis:6379/0
+      SPOTLIGHT_CELERY_EAGER: "0"
+      DJANGO_DB_PATH: /data/db.sqlite3
+    volumes:
+      - studio-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  studio-data:

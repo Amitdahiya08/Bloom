@@ -3,13 +3,24 @@
  * and screenshotted without the Python server. Enabled with `npm run dev:mock`
  * (VITE_MOCK=1) or automatically in dev when /api/health does not answer.
  *
- * Scenarios: add `?mock=fresh|mid|comeback|nearly` to any URL to reset to one.
+ * Scenarios: add `?mock=fresh|mid|comeback|nearly|finale|ultimate` to any URL to reset to one.
+ * `finale`: one stage of Bloom Salon left; passing it reaches tier-3 and plays the Midnight Bloom reveal.
+ * `ultimate`: Midnight Bloom unlocked, Petal Pay under way, ~30 DSA problems solved.
  * Run outcome: `?mockrun=auto|pass|fail|setup|check|migrations|crash`.
  */
-import { ApiError, type Badge, type Journey, type ProjectDetail, type Reward, type RunResult, type StageDetail, type State, type QuizAnswerState, type TestResult } from "./api.ts";
-import { BADGES, DONE_WHEN_GIT, HIDDEN_STAGE_COUNT, HINTS, LEVELS, PROJECTS, PROMISE, QUIZ, SKILLS, TIERS, briefMd, introMd, lessonMd, recallMd, type MockProject } from "./mockContent.ts";
+import { ApiError, type Badge, type DsaOverview, type DsaProblem, type DsaToday, type Journey, type ProjectDetail, type Reward, type RunResult, type StageDetail, type State, type QuizAnswerState, type TestResult, type UltimateState } from "./api.ts";
+import { BADGES, DONE_WHEN_GIT, HIDDEN_STAGE_COUNT, HINTS, LEVELS, PROJECTS, PROMISE, QUIZ, SKILLS, TIERS, ULTIMATE, ULT_BADGES, ULT_PROJECTS, ULT_TIER, briefMd, introMd, lessonMd, recallMd, type MockProject } from "./mockContent.ts";
+import { DSA_NOTES, DSA_PROBLEMS } from "./mockDsa.ts";
 
-const KEY = "bloom-mock-v2";
+const KEY = "bloom-mock-v3";
+const ALL_PROJECTS = [...PROJECTS, ...ULT_PROJECTS];
+const CLASSIC = new Set(PROJECTS.map((p) => p.slug));
+
+interface DsaWorld {
+  solved: Record<string, { day: string; minutes: number | null; note: string | null }>;
+  today: { day: string; slug: string; swapped: boolean } | null;
+  streak: { current: number; best: number };
+}
 
 interface StageProg {
   lesson: boolean;
@@ -38,6 +49,12 @@ interface World {
   site: boolean;
   runMode: string;
   quizRun: number;
+  /** The classic stages the mock never shows (rest of Moodboard, Plant Pal) count as passed. */
+  hiddenDone: boolean;
+  /** Midnight Bloom unlocked. */
+  ultimate: boolean;
+  previewUlt?: boolean;
+  dsa: DsaWorld;
 }
 
 const ALL_STAGES = PROJECTS.reduce((n, p) => n + p.stages.length, 0) + HIDDEN_STAGE_COUNT;
@@ -75,6 +92,9 @@ function scenario(name: string): World {
     site: false,
     runMode: "auto",
     quizRun: 0,
+    hiddenDone: false,
+    ultimate: false,
+    dsa: { solved: {}, today: null, streak: { current: 0, best: 0 } },
   };
   if (name === "fresh") return w;
   w.learner = {
@@ -114,6 +134,39 @@ function scenario(name: string): World {
     w.xp = 4810;
     w.runMode = "pass";
   }
+  if (name === "finale" || name === "ultimate") {
+    w.learner!.target_package = "12 LPA";
+    for (const p of PROJECTS) for (const st of p.stages) w.stages[`${p.slug}/${st.slug}`] = doneStage();
+    w.started = PROJECTS.map((p) => p.slug);
+    w.complete = PROJECTS.map((p) => p.slug);
+    w.hiddenDone = true;
+    w.xp = 16_420;
+    w.streak = { current: 12, best: 21, shields: 2 };
+    for (const k of ["streak-7", "no-hints", "quiz-whiz", "clean-coder", "project-glow-closet", "project-boba-bar", "project-moodboard", "tier-1", "tier-2"]) w.badges[k] = day(30);
+    seedDsa(w, name === "ultimate" ? 31 : 12, name === "ultimate" ? 6 : 3);
+  }
+  if (name === "finale") {
+    const salon = PROJECTS.find((p) => p.slug === "bloom-salon")!;
+    const last = salon.stages[salon.stages.length - 1]!;
+    w.stages[`${salon.slug}/${last.slug}`] = { ...doneStage(), build: false, recall: false, attempts: 0 };
+    w.complete = w.complete.filter((x) => x !== salon.slug);
+    w.runMode = "pass";
+  }
+  if (name === "ultimate") {
+    w.ultimate = true;
+    w.xp = 19_870;
+    w.badges["tier-3"] = day(9);
+    w.badges["project-bloom-salon"] = day(9);
+    w.badges.midnight = day(9);
+    const [pay, muse] = ULT_PROJECTS;
+    w.started.push(pay!.slug, muse!.slug);
+    w.stages[`${pay!.slug}/${pay!.stages[0]!.slug}`] = doneStage();
+    w.stages[`${pay!.slug}/${pay!.stages[1]!.slug}`] = doneStage();
+    w.stages[`${pay!.slug}/${pay!.stages[2]!.slug}`] = { ...blank(), lesson: true };
+    w.stages[`${muse!.slug}/${muse!.stages[0]!.slug}`] = { ...blank(), lesson: true, quiz: QUIZ.map((q) => ({ answer: q.answer, correct: true, right: q.answer, why: q.why })) };
+    w.runMode = "auto";
+  }
+  if (name === "mid") seedDsa(w, 8, 2);
   // A believable meter history: small steps up over three weeks.
   const target = meterPercent(w);
   for (let i = 22; i >= 0; i--) {
@@ -139,6 +192,9 @@ function load(): World {
     }
   }
   w ??= scenario(wanted ?? "mid");
+  w.dsa ??= { solved: {}, today: null, streak: { current: 0, best: 0 } };
+  w.hiddenDone ??= false;
+  w.ultimate ??= false;
   const run = params.get("mockrun");
   if (run) w.runMode = run;
   return w;
@@ -155,17 +211,37 @@ function save() {
 
 const prog = (p: string, s: string) => (world.stages[`${p}/${s}`] ??= blank());
 const passedCount = () => Object.values(world.stages).filter((s) => s.build).length;
+/** The engineer meter ignores Midnight Bloom projects (ULTIMATE.md 4). */
 function meterPercent(w: World = world) {
   if (!w.workspace.ready) return 0;
-  const passed = Object.values(w.stages).filter((s) => s.build).length;
-  return Math.round((3 + (passed / ALL_STAGES) * 97) * 10) / 10;
+  const passed = Object.entries(w.stages).filter(([k, s]) => s.build && CLASSIC.has(k.split("/")[0]!)).length + (w.hiddenDone ? HIDDEN_STAGE_COUNT : 0);
+  return Math.min(100, Math.round((3 + (passed / ALL_STAGES) * 97) * 10) / 10);
 }
 function tierPercent(tier: string) {
   const ps = PROJECTS.filter((p) => p.tier === tier);
-  const total = ps.reduce((n, p) => n + p.stages.length, 0) + (tier === "tier-2" ? 6 : tier === "tier-3" ? 8 : 0);
-  const done = ps.reduce((n, p) => n + p.stages.filter((s) => world.stages[`${p.slug}/${s.slug}`]?.build).length, 0);
+  const hidden = tier === "tier-2" ? HIDDEN_STAGE_COUNT : 0;
+  const total = ps.reduce((n, p) => n + p.stages.length, 0) + hidden;
+  const done = ps.reduce((n, p) => n + p.stages.filter((s) => world.stages[`${p.slug}/${s.slug}`]?.build).length, 0) + (world.hiddenDone ? hidden : 0);
   return Math.round((done / total) * 100);
 }
+const ultProjectPct = (p: MockProject) => Math.round((p.stages.filter((s) => world.stages[`${p.slug}/${s.slug}`]?.build).length / p.stages.length) * 100);
+function ultimateState(): UltimateState | null {
+  if (!world.ultimate) return null;
+  const total = ULT_PROJECTS.reduce((n, p) => n + p.stages.length, 0);
+  const done = ULT_PROJECTS.reduce((n, p) => n + p.stages.filter((s) => world.stages[`${p.slug}/${s.slug}`]?.build).length, 0);
+  const percent = Math.round((done / total) * 1000) / 10;
+  const lv = [...ULTIMATE.levels].reverse().find((l) => l.at <= percent) ?? ULTIMATE.levels[0]!;
+  const nx = ULTIMATE.levels.find((l) => l.at > percent) ?? null;
+  return {
+    name: ULTIMATE.name,
+    tagline: ULTIMATE.tagline,
+    percent,
+    level: { key: lv.key, title: lv.title, line: lv.line, next: nx ? { title: nx.title, at: nx.at } : null },
+    projects: ULT_PROJECTS.map((p) => ({ slug: p.slug, name: p.name, status: world.complete.includes(p.slug) ? "complete" : world.started.includes(p.slug) ? "started" : "available", percent: ultProjectPct(p) })),
+    complete: ULT_PROJECTS.every((p) => world.complete.includes(p.slug)),
+  };
+}
+const mode = (): "classic" | "ultimate" => (world.ultimate && (world.settings.look ?? "auto") === "auto" ? "ultimate" : "classic");
 const levelFor = (pct: number) => [...LEVELS].reverse().find((l) => l.at <= pct) ?? LEVELS[0]!;
 const currentTier = () => TIERS.find((t) => tierPercent(t.key) < 100) ?? TIERS[2]!;
 
@@ -189,7 +265,21 @@ function nextAction(): State["next_action"] {
       if (!g.recall) return { kind: "recall", project: p.slug, stage: st.slug, label: `Lock it in: ${st.name}` };
     }
   }
-  return { kind: "celebrate", project: "tier-1", stage: null, label: "Celebrate" };
+  if (world.ultimate) {
+    const order = [...ULT_PROJECTS.filter((p) => world.started.includes(p.slug) && !world.complete.includes(p.slug)), ...ULT_PROJECTS.filter((p) => !world.started.includes(p.slug))];
+    for (const p of order) {
+      if (!world.started.includes(p.slug)) return { kind: "start-project", project: p.slug, stage: null, label: `Launch ${p.name}` };
+      for (const st of p.stages) {
+        const g = prog(p.slug, st.slug);
+        if (!g.lesson) return { kind: "lesson", project: p.slug, stage: st.slug, label: `Briefing: ${st.name}` };
+        if (g.quiz.some((q) => !q)) return { kind: "quiz", project: p.slug, stage: st.slug, label: `Systems check: ${st.name}` };
+        if (!g.build) return { kind: "build", project: p.slug, stage: st.slug, label: `Ship: ${st.name}` };
+        if (!g.recall) return { kind: "recall", project: p.slug, stage: st.slug, label: `Debrief: ${st.name}` };
+      }
+    }
+    return { kind: "celebrate", project: "ultimate", stage: null, label: "Celebrate" };
+  }
+  return { kind: "celebrate", project: "tier-3", stage: null, label: "Celebrate" };
 }
 
 function state(): State {
@@ -216,7 +306,91 @@ function state(): State {
     site: { running: world.site, url: world.site ? "http://127.0.0.1:8000" : null },
     stats: { stages_passed: passedCount(), projects_complete: world.complete.length, quiz_correct: 41 },
     warmup: world.lastActiveDaysAgo >= 3 && last ? last : null,
+    mode: mode(),
+    ultimate: ultimateState(),
+    dsa: world.learner ? (() => {
+      const o = dsaOverview();
+      return { today_title: o.today?.title ?? null, today_done: o.stats.today_done, solved: o.stats.solved, streak: o.stats.streak };
+    })() : null,
   };
+}
+
+// ------------------------------------------------------------------ DSA Daily
+
+function seedDsa(w: World, count: number, streak: number) {
+  const list = DSA_PROBLEMS.slice(0, count);
+  list.forEach((p, i) => {
+    // The newest `streak` solves sit on consecutive days ending yesterday; older ones are spread out.
+    const back = count - 1 - i;
+    const off = back < streak ? back + 1 : streak + 1 + Math.floor((back - streak) * 0.8);
+    w.dsa.solved[p.slug] = { day: day(off), minutes: 12 + ((i * 7) % 30), note: i % 3 === 0 ? null : DSA_NOTES[i % DSA_NOTES.length]! };
+  });
+  w.dsa.streak = { current: streak, best: Math.max(streak, 9) };
+  w.badges["dsa-first"] = day(count);
+  if (count >= 25) w.badges["dsa-25"] = day(3);
+}
+function dsaToday(): DsaToday | null {
+  const d = world.dsa;
+  if (!d.today || d.today.day !== day(0)) {
+    const next = DSA_PROBLEMS.find((p) => !d.solved[p.slug]);
+    d.today = next ? { day: day(0), slug: next.slug, swapped: false } : null;
+  }
+  if (!d.today) return null;
+  const p = DSA_PROBLEMS.find((x) => x.slug === d.today!.slug)!;
+  return { slug: p.slug, title: p.title, difficulty: p.difficulty, category: p.category, url: p.url, solved: !!d.solved[p.slug], swapped: d.today.swapped };
+}
+function dsaOverview(): DsaOverview {
+  const d = world.dsa;
+  const solved = DSA_PROBLEMS.filter((p) => d.solved[p.slug]);
+  const cats = [...new Set(DSA_PROBLEMS.map((p) => p.category))];
+  return {
+    today: dsaToday(),
+    stats: { solved: solved.length, easy: solved.filter((p) => p.difficulty === "Easy").length, medium: solved.filter((p) => p.difficulty === "Medium").length, streak: { ...d.streak }, today_done: Object.values(d.solved).some((x) => x.day === day(0)) },
+    categories: cats.map((name) => ({ name, solved: solved.filter((p) => p.category === name).length, total: DSA_PROBLEMS.filter((p) => p.category === name).length })),
+    recent: solved
+      .map((p) => ({ slug: p.slug, title: p.title, difficulty: p.difficulty, ...d.solved[p.slug]! }))
+      .sort((a, b) => b.day.localeCompare(a.day))
+      .slice(0, 8),
+  };
+}
+function dsaProblems(): DsaProblem[] {
+  return DSA_PROBLEMS.map((p) => ({ ...p, solved_at: world.dsa.solved[p.slug]?.day ?? null }));
+}
+function dsaSolve(body: Record<string, unknown>) {
+  const slug = String(body.slug ?? "");
+  const p = DSA_PROBLEMS.find((x) => x.slug === slug);
+  if (!p) throw new ApiError(404, "That problem is not on the list.", null);
+  const d = world.dsa;
+  if (d.solved[slug]) throw new ApiError(409, "You already marked this one solved.", null);
+  const today = dsaToday();
+  const firstToday = !Object.values(d.solved).some((x) => x.day === day(0));
+  if (firstToday) {
+    const yesterday = Object.values(d.solved).some((x) => x.day === day(1));
+    d.streak.current = yesterday ? d.streak.current + 1 : 1;
+    d.streak.best = Math.max(d.streak.best, d.streak.current);
+  }
+  const minutes = typeof body.minutes === "number" ? body.minutes : null;
+  const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
+  d.solved[slug] = { day: day(0), minutes, note };
+  const n = Object.keys(d.solved).length;
+  const badges = ["dsa-first"];
+  if (d.streak.current >= 7) badges.push("dsa-streak-7");
+  if (n >= 25) badges.push("dsa-25");
+  if (n >= 50) badges.push("dsa-50");
+  if (n >= DSA_PROBLEMS.length) badges.push("dsa-all");
+  const r = award(today?.slug === slug ? 40 : 25, { badges });
+  return { ...r, dsa: dsaOverview() };
+}
+function dsaSwap() {
+  const t = dsaToday();
+  if (!t) throw new ApiError(409, "Every problem is solved.", null);
+  if (t.swapped) throw new ApiError(409, "You already swapped today's problem.", "A fresh one comes tomorrow.");
+  if (t.solved) throw new ApiError(409, "Today's problem is already solved.", null);
+  const idx = DSA_PROBLEMS.findIndex((p) => p.slug === t.slug);
+  const next = DSA_PROBLEMS.slice(idx + 1).find((p) => !world.dsa.solved[p.slug]) ?? DSA_PROBLEMS.find((p) => !world.dsa.solved[p.slug] && p.slug !== t.slug);
+  if (!next) throw new ApiError(409, "There is no other problem to swap to.", null);
+  world.dsa.today = { day: day(0), slug: next.slug, swapped: true };
+  return { today: dsaToday() };
 }
 
 // ------------------------------------------------------------------ rewards
@@ -236,7 +410,7 @@ function award(xp: number, extra: Partial<Pick<Reward, "project_complete">> & { 
   world.todayXp += xp;
   if (world.streak.current >= 3) extra.badges = [...(extra.badges ?? []), "streak-3"];
   const badges = (extra.badges ?? [])
-    .filter((k) => !world.badges[k])
+    .filter((k) => !world.badges[k] && BADGES.some((x) => x[0] === k))
     .map((k) => {
       world.badges[k] = new Date().toISOString();
       const b = BADGES.find((x) => x[0] === k)!;
@@ -265,11 +439,16 @@ function award(xp: number, extra: Partial<Pick<Reward, "project_complete">> & { 
 // ------------------------------------------------------------------ views
 
 function journey(): Journey {
-  const visible = PROJECTS.filter((p) => world.started.includes(p.slug) || world.complete.includes(p.slug));
+  const visible: MockProject[] = PROJECTS.filter((p) => world.started.includes(p.slug) || world.complete.includes(p.slug));
+  if (world.ultimate) visible.push(...ULT_PROJECTS);
   const nextProj = PROJECTS.find((p) => !world.started.includes(p.slug));
   const current = visible.find((p) => !world.complete.includes(p.slug)) ?? visible[visible.length - 1];
   return {
-    tiers: TIERS.map((t) => ({ ...t, percent: tierPercent(t.key), reached: tierPercent(t.key) >= 100 })),
+    tiers: [
+      ...TIERS.map((t) => ({ ...t, percent: tierPercent(t.key), reached: tierPercent(t.key) >= 100 })),
+      ...(world.ultimate ? [{ ...ULT_TIER, percent: ultimateState()!.percent, reached: ultimateState()!.complete }] : []),
+    ],
+    ultimate: world.ultimate ? ULTIMATE : null,
     projects: visible.map((p) => ({
       slug: p.slug,
       name: p.name,
@@ -277,19 +456,19 @@ function journey(): Journey {
       color: p.color,
       tagline: p.tagline,
       tier: p.tier,
-      status: world.complete.includes(p.slug) ? "complete" : "started",
+      status: world.complete.includes(p.slug) ? "complete" : world.started.includes(p.slug) ? "started" : "available",
       percent: Math.round((p.stages.filter((s) => world.stages[`${p.slug}/${s.slug}`]?.build).length / p.stages.length) * 100),
     })),
-    teaser: nextProj ? { teaser: true, hint: current ? `A new project blooms when you finish ${current.name}` : "Your first project is waiting", tier: nextProj.tier } : null,
+    teaser: nextProj && !world.ultimate ? { teaser: true, hint: current ? `A new project blooms when you finish ${current.name}` : "Your first project is waiting", tier: nextProj.tier } : null,
     promise: PROMISE,
     levels: LEVELS,
   };
 }
 
 function findProject(slug: string): MockProject {
-  const p = PROJECTS.find((x) => x.slug === slug);
+  const p = ALL_PROJECTS.find((x) => x.slug === slug);
   if (!p) throw new ApiError(404, "That project does not exist.", "Go back to your journey.");
-  const unlocked = world.started.includes(slug) || nextAction().project === slug;
+  const unlocked = world.started.includes(slug) || nextAction().project === slug || (world.ultimate && p.tier === "ultimate");
   if (!unlocked) throw new ApiError(403, "This project is still a bud.", "Finish your current project and it will bloom.");
   return p;
 }
@@ -325,6 +504,8 @@ function project(slug: string): ProjectDetail {
     complete: world.complete.includes(slug),
     percent: Math.round((p.stages.filter((s) => world.stages[`${slug}/${s.slug}`]?.build).length / p.stages.length) * 100),
     stages,
+    tier: p.tier,
+    dependencies: p.dependencies,
   };
 }
 const steps = (g: StageProg) => ({
@@ -428,7 +609,17 @@ function passStage(p: MockProject, idx: number, firstTry: boolean, noHints: bool
     badges.push(`project-${p.slug}`);
     xp += 250;
   }
+  const ultBefore = ultimateState()?.complete ?? false;
   const r = award(xp, { project_complete, badges });
+  const u = ultimateState();
+  if (u?.complete && !ultBefore) {
+    world.xp += 500;
+    r.xp += 500;
+    r.total_xp = world.xp;
+    r.tier_up = { key: ULT_TIER.key, name: ULT_TIER.name, package: ULT_TIER.package, headline: ULT_TIER.headline, unlocked_message: ULT_TIER.unlocked_message };
+    for (const k of ["standout", "ultimate"]) world.badges[k] = new Date().toISOString();
+    r.badges.push({ key: "standout", title: "Standout", description: "All three standout projects shipped." });
+  }
   const reached = TIERS.filter((t) => tierPercent(t.key) >= 100);
   if (reached.length > tierBefore) {
     const t = reached[reached.length - 1]!;
@@ -438,6 +629,12 @@ function passStage(p: MockProject, idx: number, firstTry: boolean, noHints: bool
     r.tier_up = { key: t.key, name: t.name, package: t.package, headline: t.headline, unlocked_message: t.unlocked_message };
     world.badges[t.key] = new Date().toISOString();
     r.badges.push({ key: t.key, title: t.name, description: t.headline });
+    if (t.key === "tier-3" && !world.ultimate) {
+      world.ultimate = true;
+      world.badges.midnight = new Date().toISOString();
+      r.badges.push({ key: "midnight", title: "Midnight", description: "You unlocked Midnight Bloom." });
+      r.ultimate_unlocked = { name: ULTIMATE.name, tagline: ULTIMATE.tagline, reveal: ULTIMATE.reveal };
+    }
   }
   return r;
 }
@@ -485,11 +682,26 @@ function route(method: string, parts: string[], body: Record<string, unknown>): 
   }
   if (method === "GET" && a === "journey") return journey();
   if (method === "GET" && a === "meter" && b === "history") return world.history;
-  if (method === "GET" && a === "badges") return BADGES.map(([key, title, description]): Badge => ({ key, title, description, earned_at: world.badges[key] ?? null }));
+  if (method === "GET" && a === "badges")
+    return BADGES.filter(([key]) => world.ultimate || !ULT_BADGES.includes(key)).map(([key, title, description]): Badge => ({ key, title, description, earned_at: world.badges[key] ?? null }));
   if (method === "POST" && a === "preview") {
-    // The mock has no second database: it only flips the flag so the banner can be styled.
-    world.settings = { ...world.settings, preview: Boolean(body.on) };
-    return { ...state(), preview: Boolean(body.on) };
+    // The mock has no second database: it flips the flag and, like the real preview, shows Midnight Bloom.
+    const on = Boolean(body.on);
+    world.settings = { ...world.settings, preview: on };
+    if (on && !world.ultimate) {
+      world.ultimate = true;
+      world.previewUlt = true;
+    } else if (!on && world.previewUlt) {
+      world.ultimate = false;
+      world.previewUlt = false;
+    }
+    return { ...state(), preview: on };
+  }
+  if (a === "dsa") {
+    if (method === "GET" && !b) return dsaOverview();
+    if (method === "GET" && b === "problems") return dsaProblems();
+    if (method === "POST" && b === "solve") return dsaSolve(body);
+    if (method === "POST" && b === "swap") return dsaSwap();
   }
   if (method === "POST" && a === "reset") {
     if (body.confirm !== "RESET") throw new ApiError(400, "Type RESET to confirm.", null);

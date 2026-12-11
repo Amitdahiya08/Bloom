@@ -1,6 +1,35 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { BookHeart, CupSoda, Flower2, Image, Scissors, Shirt, Sprout, Store, CalendarHeart, ChevronRight, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Bot,
+  Brain,
+  BookHeart,
+  CalendarHeart,
+  ChartLine,
+  ChevronRight,
+  CreditCard,
+  CupSoda,
+  Flower2,
+  Image,
+  Landmark,
+  MessageSquare,
+  Moon,
+  Radio,
+  RadioTower,
+  LayoutGrid,
+  Rocket,
+  Scissors,
+  Shirt,
+  Sparkles,
+  Sprout,
+  Star,
+  Store,
+  TrendingUp,
+  Wallet,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { ApiError } from "../api.ts";
 import { Petal } from "./Art.tsx";
 
@@ -63,6 +92,24 @@ const ICONS: Record<string, LucideIcon> = {
   store: Store,
   "calendar-heart": CalendarHeart,
   flower: Flower2,
+  "layout-grid": LayoutGrid,
+  // Midnight Bloom projects; the content picks one of these names.
+  wallet: Wallet,
+  "credit-card": CreditCard,
+  landmark: Landmark,
+  bot: Bot,
+  brain: Brain,
+  sparkles: Sparkles,
+  "message-square": MessageSquare,
+  radio: Radio,
+  "radio-tower": RadioTower,
+  activity: Activity,
+  zap: Zap,
+  "trending-up": TrendingUp,
+  "chart-line": ChartLine,
+  rocket: Rocket,
+  star: Star,
+  moon: Moon,
 };
 
 export function ProjectIcon({ icon, color = "#e84a8a", size = 44 }: { icon?: string; color?: string; size?: number }) {

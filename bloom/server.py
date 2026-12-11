@@ -79,6 +79,13 @@ class SettingsBody(Body):
     workspace_path: str | None = None
     sound: bool | None = None
     ai: str | None = None
+    look: str | None = None
+
+
+class DsaSolveBody(Body):
+    slug: str
+    minutes: int | None = None
+    note: str | None = None
 
 
 class PreviewBody(Body):
@@ -110,6 +117,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         content = load_content(config.content_dir)
     except ContentError as exc:
         raise SystemExit(f"[bloom] Bloom cannot read its content:\n{exc}") from exc
+    if content.dsa_errors:
+        log.warning("content/dsa/neetcode150.yml has %d problem(s), so DSA Daily is empty. Details: uv run python scripts/content_check.py", len(content.dsa_errors))
     for slug, errors in content.errors.items():
         log.warning(
             "Project %s has %d content problem(s) and is left out until fixed. Details: uv run python scripts/content_check.py %s",
@@ -176,11 +185,11 @@ def create_app(config: Config | None = None) -> FastAPI:
     def health():
         uv = system.find_uv()
         return {
-            "ok": uv is not None and not content.errors,
+            "ok": uv is not None and not content.errors and not content.dsa_errors,
             "uv": uv,
             "version": __version__,
             "python": sys.version.split()[0],
-            "content_ok": not content.errors,
+            "content_ok": not content.errors and not content.dsa_errors,
             "workspace": engine.state()["workspace"],
         }
 
@@ -265,6 +274,20 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.get(base + "/build-prompt")
     def build_prompt(slug: str, stage: str):
         return engine.build_prompt(slug, stage)
+
+    # ---- DSA Daily (docs/ULTIMATE.md section 5) --------------------------------------
+
+    @app.get("/api/dsa")
+    def dsa():
+        return engine.dsa()
+
+    @app.post("/api/dsa/solve")
+    def dsa_solve(body: DsaSolveBody):
+        return engine.dsa_solve(body.slug, body.minutes, body.note)
+
+    @app.post("/api/dsa/swap")
+    def dsa_swap():
+        return engine.dsa_swap()
 
     # ---- workspace and her site -----------------------------------------------------
 

@@ -1,0 +1,25 @@
+nudge: Where should the profile look first, and what has to happen to that place when Mina publishes a post?
+approach: >-
+  get_redis() in spotlight/redis_client.py, decorated with @functools.cache, returns fakeredis when
+  SPOTLIGHT_REDIS_URL is empty. creator_profile(handle) reads the key spotlight:creator:<handle>; on a hit
+  it returns json.loads of it; on a miss it calls build_profile, stores json.dumps(..., cls=DjangoJSONEncoder)
+  with ex=settings.SPOTLIGHT_CACHE_SECONDS and returns it. publish_post creates the post, then deletes the key.
+  The viewset's perform_create calls publish_post; CreatorViewSet.retrieve calls creator_profile.
+almost: |
+  @cache
+  def get_redis() -> redis.Redis:
+      url = settings.SPOTLIGHT_REDIS_URL
+      if url:
+          return redis.Redis.from_url(url, decode_responses=___)
+      import fakeredis
+      return fakeredis.___(decode_responses=True)
+
+
+  def creator_profile(handle: str) -> dict:
+      key = creator_cache_key(handle)
+      cached = get_redis().get(key)
+      if cached is not ___:
+          return json.loads(cached)
+      payload = json.dumps(build_profile(handle), cls=___)
+      get_redis().set(key, payload, ex=settings.___)
+      return json.loads(payload)

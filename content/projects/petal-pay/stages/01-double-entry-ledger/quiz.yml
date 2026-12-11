@@ -1,0 +1,33 @@
+questions:
+  - q: Why does Petal Pay store ₹499.50 as the integer 49950?
+    options:
+      - Integers use less disk space than floats
+      - Floats cannot represent most decimal fractions exactly, so sums drift; whole paise are exact
+      - DRF cannot serialise floats
+      - So that negative amounts are impossible
+    answer: 1
+    why: 0.1 + 0.2 is not exactly 0.3 in binary floating point. Counting whole paise keeps every sum exact.
+  - q: Mina tops up ₹500. Which pair of entries is a correct double-entry journal?
+    options:
+      - "Mina +50000 only"
+      - "bank −50000 and Mina +50000"
+      - "bank +50000 and Mina +50000"
+      - "Mina +500 and bank −500.00"
+    answer: 1
+    why: The entries of one journal must add up to zero. The money arrives in Mina's wallet and leaves the bank system wallet.
+  - q: Why can't a CheckConstraint enforce "the entries of a journal add up to zero"?
+    options:
+      - CheckConstraint only works on Postgres
+      - A check constraint looks at one row at a time, and this rule is about several rows together
+      - Django does not support constraints on BigIntegerField
+      - It can; this rule is a CheckConstraint
+    answer: 1
+    why: A check constraint validates each row on its own. A rule across rows needs one write path that checks it (and a reconciliation job that proves it).
+  - q: An entry was posted with the wrong amount. How does a ledger fix it?
+    options:
+      - Edit the entry's amount
+      - Delete the journal and post it again
+      - Post a new journal that reverses the mistake, so history stays complete
+      - Change the wallet's balance by hand
+    answer: 2
+    why: A ledger is append-only. Corrections are new entries, so anyone can see what happened and when.

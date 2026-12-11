@@ -1,0 +1,20 @@
+nudge: Where should "a user wallet is never below zero" live so that every request, on every server, has to obey it?
+approach: >-
+  Add balance (BigIntegerField, default 0) and a CheckConstraint Q(kind="system") | Q(balance__gte=0)
+  to Wallet, then migrate. In post_journal, after the entries, update each wallet with
+  F("balance") + amount, sorted by wallet id. services.transfer validates, then calls post_journal
+  inside try/except IntegrityError and raises InsufficientFunds. The view validates with a
+  TransferRequestSerializer and maps SameWallet to 400 and InsufficientFunds to 409.
+almost: |
+  for wallet, amount in sorted(lines, key=lambda line: line[0].___):
+      Wallet.objects.filter(pk=wallet.pk).update(balance=F("___") + amount)
+
+
+  def transfer(source: Wallet, destination: Wallet, amount: int, *, memo: str = "") -> Journal:
+      require_positive(amount)
+      if source.pk == destination.pk:
+          raise ___("A wallet cannot send money to itself.")
+      try:
+          return post_journal("transfer", [(source, ___), (destination, ___)], memo=memo)
+      except ___ as exc:
+          raise InsufficientFunds(f"{source.name} does not have {amount} paise to send.") from exc

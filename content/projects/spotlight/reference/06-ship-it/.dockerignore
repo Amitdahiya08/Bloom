@@ -1,0 +1,6 @@
+# Never copied into the image: your Mac/Windows virtualenv, your local database, caches.
+.venv
+db.sqlite3
+__pycache__
+*.pyc
+.git

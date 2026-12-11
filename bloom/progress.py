@@ -68,9 +68,27 @@ MIGRATIONS: list[str] = [
     CREATE TABLE badges (key TEXT PRIMARY KEY, earned_at TEXT NOT NULL);
     CREATE TABLE meter_history (day TEXT PRIMARY KEY, percent INTEGER NOT NULL);
     """,
+    # 2: DSA Daily (docs/ULTIMATE.md section 5)
+    """
+    CREATE TABLE dsa_daily (
+        day TEXT PRIMARY KEY,
+        slug TEXT NOT NULL,
+        swapped INTEGER NOT NULL DEFAULT 0,
+        assigned_at TEXT NOT NULL
+    );
+    CREATE TABLE dsa_solved (
+        slug TEXT PRIMARY KEY,
+        solved_at TEXT NOT NULL,
+        day TEXT NOT NULL,
+        minutes INTEGER,
+        note TEXT NOT NULL DEFAULT '',
+        daily INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX dsa_solved_day ON dsa_solved(day);
+    """,
 ]
 
-PROGRESS_TABLES = ["learner", "events", "stage_progress", "project_progress", "runs", "badges", "meter_history"]
+PROGRESS_TABLES = ["learner", "events", "stage_progress", "project_progress", "runs", "badges", "meter_history", "dsa_daily", "dsa_solved"]
 
 
 @dataclass
@@ -290,6 +308,40 @@ class Store:
 
     def meter_history(self) -> list[dict]:
         return [dict(r) for r in self._all("SELECT day, percent FROM meter_history ORDER BY day")]
+
+    def last_activity(self, project: str) -> str | None:
+        """When she last did anything in this project (latest event time)."""
+        r = self._one("SELECT MAX(at) AS at FROM events WHERE project = ?", (project,))
+        return r["at"] if r else None
+
+    # ---- dsa daily ------------------------------------------------------------------
+
+    def dsa_daily(self, day: date) -> dict | None:
+        r = self._one("SELECT day, slug, swapped, assigned_at FROM dsa_daily WHERE day = ?", (day.isoformat(),))
+        return {**dict(r), "swapped": bool(r["swapped"])} if r else None
+
+    def set_dsa_daily(self, day: date, slug: str, at: str) -> None:
+        self._exec("INSERT OR IGNORE INTO dsa_daily (day, slug, assigned_at) VALUES (?, ?, ?)", (day.isoformat(), slug, at))
+
+    def move_dsa_daily(self, day: date, slug: str) -> None:
+        self._exec("UPDATE dsa_daily SET slug = ? WHERE day = ?", (slug, day.isoformat()))
+
+    def swap_dsa_daily(self, day: date, slug: str) -> None:
+        self._exec("UPDATE dsa_daily SET slug = ?, swapped = 1 WHERE day = ?", (slug, day.isoformat()))
+
+    def dsa_solved(self) -> dict[str, dict]:
+        """slug -> {slug, solved_at, day, minutes, note, daily}, oldest first."""
+        rows = self._all("SELECT slug, solved_at, day, minutes, note, daily FROM dsa_solved ORDER BY solved_at, rowid")
+        return {r["slug"]: {**dict(r), "daily": bool(r["daily"])} for r in rows}
+
+    def add_dsa_solved(self, slug: str, at: datetime, minutes: int | None, note: str, daily: bool) -> bool:
+        """True when this is the first time she marks it solved."""
+        with self.lock:
+            cur = self.db.execute(
+                "INSERT OR IGNORE INTO dsa_solved (slug, solved_at, day, minutes, note, daily) VALUES (?, ?, ?, ?, ?, ?)",
+                (slug, at.isoformat(timespec="seconds"), at.date().isoformat(), minutes, note, int(daily)),
+            )
+            return cur.rowcount == 1
 
     # ---- reset ----------------------------------------------------------------------
 

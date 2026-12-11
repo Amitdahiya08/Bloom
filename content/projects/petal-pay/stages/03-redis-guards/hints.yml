@@ -1,0 +1,25 @@
+nudge: Which two Redis commands give you "only the first writer wins" and "count, atomically", and where does each guard sit in create()?
+approach: >-
+  get_redis() is @cache'd and returns fakeredis (or redis.Redis.from_url when PAY_REDIS_URL is set),
+  both with decode_responses=True. ratelimit.hit pipelines incr, expire(nx=True) and ttl on
+  ratelimit:<name> and returns RateLimit(count <= limit, max(ttl, 1)). In create: validate, rate limit
+  by from_wallet (429 + Retry-After), then look up idem:<key>; replay or 422 on a hit; otherwise move
+  the money and remember status + body + fingerprint with set(nx=True, ex=86400).
+almost: |
+  def hit(name: str, *, limit: int, window_seconds: int) -> RateLimit:
+      key = f"ratelimit:{name}"
+      pipe = get_redis().pipeline()
+      pipe.___(key)
+      pipe.expire(key, window_seconds, nx=___)
+      pipe.ttl(key)
+      count, _, ttl = pipe.execute()
+      return RateLimit(allowed=count <= ___, retry_after=max(ttl, 1))
+
+
+  # in create(), after the rate limit
+  key = request.headers.get("Idempotency-Key") or None
+  request_fingerprint = idempotency.fingerprint(request.data)
+  if key and (saved := idempotency.recall(key)):
+      if saved["fingerprint"] != ___:
+          return error("...", status.HTTP_422_UNPROCESSABLE_ENTITY)
+      return Response(saved["body"], status=saved["___"])

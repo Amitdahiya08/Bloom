@@ -1,12 +1,62 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Flag, Flame, Flower2, Lock, Trophy } from "lucide-react";
+import { Award, Check, Flag, Flame, Flower2, Lock, Moon, Sparkles, Star, Trophy } from "lucide-react";
 import { api, type Badge, type Journey, type MeterPoint } from "../api.ts";
 import { useAppState } from "../App.tsx";
 import { LineChart, Radar, fmtPct } from "../components/Charts.tsx";
 import { HeartFlame, LevelArt, Shield } from "../components/Art.tsx";
 import { Bar } from "../components/Charts.tsx";
 import { SectionTitle } from "../components/ui.tsx";
+import { DsaStats } from "../components/Dsa.tsx";
+import { MiniSky, NightArt, NightBar } from "../components/Midnight.tsx";
+import { useReveal } from "../rewards.tsx";
+import type { State } from "../api.ts";
+
+const NIGHT_LEVELS_FALLBACK = [
+  { key: "moonflower", title: "Moonflower", at: 0, line: "" },
+  { key: "starlight", title: "Starlight", at: 35, line: "" },
+  { key: "supernova", title: "Supernova", at: 70, line: "" },
+  { key: "midnight-bloom", title: "Midnight Bloom", at: 100, line: "" },
+];
+
+/** The ultimate meter and its own level ladder, on a night panel in either look. */
+function NightLadder({ s, levels }: { s: State; levels: { key: string; title: string; at: number }[] }) {
+  const u = s.ultimate!;
+  const { replay } = useReveal();
+  return (
+    <section className="night-panel relative overflow-hidden p-5 text-white sm:p-6">
+      <MiniSky />
+      <div className="relative flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#f2c66d]">{u.name}</p>
+          <h2 className="font-display text-2xl font-bold">
+            {Math.round(u.percent)}% standout · {u.level.title}
+          </h2>
+          <p className="mt-1 text-sm text-plum-300">{u.level.line}</p>
+        </div>
+        <button className="btn rounded-full bg-white/10 text-[#ffc6e4] ring-1 ring-white/15 hover:bg-white/15" onClick={replay}>
+          <Sparkles size={15} /> Replay the reveal
+        </button>
+      </div>
+      <NightBar percent={u.percent} className="relative mt-4" label={`${Math.round(u.percent)}% of ${u.name}`} />
+      <ol className="relative mt-5 grid grid-cols-4 gap-1">
+        {levels.map((l) => {
+          const here = l.key === u.level.key;
+          const reached = u.percent >= l.at;
+          return (
+            <li key={l.key} className={`flex flex-col items-center text-center ${reached ? "" : "opacity-45"}`}>
+              <span className={`grid size-16 place-items-center rounded-full ${here ? "bg-white/10 shadow-[0_0_0_3px_rgba(255,98,176,0.5),0_0_30px_rgba(255,61,154,0.6)]" : "bg-white/5"}`}>
+                <NightArt level={l.key} size={44} />
+              </span>
+              <p className={`mt-2 text-xs font-bold sm:text-sm ${here ? "text-[#ffa3d2]" : ""}`}>{l.title}</p>
+              <p className="text-[11px] text-plum-300">{l.at}%</p>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 const LEVELS_FALLBACK = [
   { key: "seedling", title: "Seedling", at: 0, line: "" },
@@ -38,7 +88,11 @@ function Charm({ b, i }: { b: Badge; i: number }) {
       <span
         className={`grid size-14 place-items-center rounded-full ${earned ? `bg-gradient-to-br ${CHARM_COLORS[i % CHARM_COLORS.length]} text-white shadow-[0_8px_20px_-8px_rgba(232,74,138,0.7)]` : "border-2 border-dashed border-plum-200 text-plum-300 dark:border-plum-700 dark:text-plum-600"}`}
       >
-        {earned ? b.key.startsWith("tier") ? <Trophy size={24} /> : b.key.startsWith("streak") ? <Flame size={24} /> : b.key.startsWith("project") ? <Flower2 size={24} /> : <Award size={24} /> : <Lock size={18} />}
+        {earned ? (
+          b.key.startsWith("tier") || b.key === "standout" ? <Trophy size={24} /> : b.key === "midnight" ? <Moon size={24} /> : b.key.startsWith("dsa") ? <Star size={24} /> : b.key.startsWith("streak") ? <Flame size={24} /> : b.key.startsWith("project") ? <Flower2 size={24} /> : <Award size={24} />
+        ) : (
+          <Lock size={18} />
+        )}
       </span>
       <p className={`mt-2 text-xs font-bold leading-tight ${earned ? "" : "text-plum-400 dark:text-plum-500"}`}>{secret ? "Secret charm" : b.title}</p>
       {earned && <p className="muted mt-0.5 text-[11px] leading-tight">{b.description}</p>}
@@ -82,6 +136,10 @@ export function MePage() {
         <Shield size={14} /> {s.streak.shields} streak shield{s.streak.shields === 1 ? "" : "s"}: a missed day is covered automatically. You earn one every 7 days in a row.
       </p>
 
+      <DsaStats />
+
+      {s.ultimate && <NightLadder s={s} levels={journey.data?.ultimate?.levels ?? NIGHT_LEVELS_FALLBACK} />}
+
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
         <section className="card p-5">
           <SectionTitle eyebrow="Engineer meter" title={`${fmtPct(s.meter.percent)} engineer`} />
@@ -119,7 +177,7 @@ export function MePage() {
 
       <section>
         <SectionTitle eyebrow="Milestones" title="Job-readiness" right={<Link to="/promise" className="text-sm font-bold text-rose-600 hover:underline dark:text-rose-300">Your promise →</Link>} />
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className={`grid gap-3 ${(journey.data?.tiers.length ?? 0) > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
           {(journey.data?.tiers ?? []).map((t) => {
             const reached = t.reached ?? t.percent >= 100;
             return (

@@ -1,0 +1,21 @@
+nudge: Which single function should every top-up (and later every transfer) go through, and what must it check before it saves anything?
+approach: >-
+  Models first: Wallet (name, kind with TextChoices, created_at), Journal (kind, memo, reference unique
+  null, created_at), Entry (journal and wallet FKs with related_name="entries", BigIntegerField amount,
+  CheckConstraint ~Q(amount=0)). Then pay/ledger.py: check_balanced(lines) raises UnbalancedJournal;
+  post_journal is @transaction.atomic, checks, creates the Journal and bulk_creates the entries.
+  balance_of aggregates Sum("amount") or 0. services.top_up posts (bank, -amount), (wallet, amount).
+  The viewset adds a topup action that validates with an IntegerField(min_value=1).
+almost: |
+  @transaction.atomic
+  def post_journal(kind: str, lines: list[Line], *, memo: str = "", reference: str | None = None) -> Journal:
+      check_balanced(lines)
+      journal = Journal.objects.create(kind=___, memo=memo, reference=reference)
+      Entry.objects.bulk_create(
+          Entry(journal=journal, wallet=___, amount=___) for wallet, amount in lines
+      )
+      return journal
+
+
+  def balance_of(wallet: Wallet) -> int:
+      return wallet.entries.aggregate(total=Sum("___"))["total"] or ___

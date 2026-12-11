@@ -10,20 +10,22 @@ from __future__ import annotations
 import shutil
 import threading
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from . import rewards as R
 from .build_prompt import build_stage_prompt
 from .config import Config
-from .content import HINT_LEVELS, Content, Project, Stage
+from .content import HINT_LEVELS, Content, DsaProblem, Project, Stage
 from .preview import build_preview, preview_path
 from .progress import StageRow, Store
 from .runner import Runner, RunnerBusy
-from .workspace import Workspace, WorkspaceError, workspace_status
+from .workspace import Workspace, WorkspaceError, shown_add_command, workspace_status
 
 THEMES = ("light", "dark", "system")
 AIS = ("chatgpt", "claude")
+LOOKS = ("auto", "classic")  # auto: Midnight Bloom's look once it opens; classic: keep the pink look
 
 
 class BloomError(Exception):
@@ -43,6 +45,7 @@ class ProjectState:
     unlocked: bool
     started: bool
     complete: bool
+    ultimate: bool = False
 
     @property
     def visible(self) -> bool:
@@ -73,7 +76,7 @@ class Engine:
         self.runner = runner
         self.lock = threading.RLock()
         if self.home.settings().get("preview"):
-            self._open_preview(rebuild=not preview_path(config.data_dir).exists())
+            self._open_preview(rebuild=self._preview_stale())
 
     # ---- preview mode -----------------------------------------------------------------
 
@@ -81,10 +84,25 @@ class Engine:
     def preview(self) -> bool:
         return self.preview_store is not None and self.store is self.preview_store
 
+    def _content_key(self) -> str:
+        """Which projects and stages exist: preview.db is rebuilt when this changes (new content)."""
+        return ";".join(f"{p.slug}:{','.join(s.slug for s in p.stages)}" for p in self.content.ordered)
+
+    def _preview_stale(self) -> bool:
+        path = preview_path(self.config.data_dir)
+        if not path.exists():
+            return True
+        probe = Store(path)
+        try:
+            return probe.settings().get("content_key") != self._content_key()
+        finally:
+            probe.close()
+
     def _open_preview(self, rebuild: bool) -> None:
         path = preview_path(self.config.data_dir)
         if rebuild:
             self.preview_store = build_preview(path, self.content, self.now(), self.home.learner(), str(self.workspace_path()))
+            self.preview_store.set_setting("content_key", self._content_key())
         else:
             self.preview_store = Store(path)
         self.store = self.preview_store
@@ -131,6 +149,7 @@ class Engine:
             "workspace_path": s.get("workspace_path") or str(self.config.workspace_default),
             "sound": bool(s.get("sound", True)),
             "ai": s.get("ai", "chatgpt"),
+            "look": s.get("look", "auto") if s.get("look") in LOOKS else "auto",
             "preview": self.preview,
         }
 
@@ -148,6 +167,10 @@ class Engine:
                 if patch["ai"] not in AIS:
                     raise BloomError(400, f'The AI must be one of {", ".join(AIS)}.', "Pick ChatGPT or Claude.")
                 self.home.set_setting("ai", patch["ai"])
+            if "look" in patch and patch["look"] is not None:
+                if patch["look"] not in LOOKS:
+                    raise BloomError(400, f'The look must be one of {", ".join(LOOKS)}.', "Pick auto or classic.")
+                self.home.set_setting("look", patch["look"])
             if "workspace_path" in patch and patch["workspace_path"] is not None:
                 raw = str(patch["workspace_path"]).strip()
                 if not raw:
@@ -171,19 +194,31 @@ class Engine:
         return {(r.project, r.stage) for r in self.store.all_stage_rows() if r.passed and (r.project, r.stage) in known}
 
     def project_states(self, passed: R.Passed | None = None) -> list[ProjectState]:
+        """Classic projects open one after another. Ultimate projects all open at once
+        when Midnight Bloom does (tier-3 reached)."""
         passed = self.passed() if passed is None else passed
         ws = self.workspace_created()
         rows = self.store.project_rows()
         out: list[ProjectState] = []
         prev_complete = True
-        for p in self.content.ordered:
+        for p in self.content.classic:
             complete = R.project_complete(p, passed)
             out.append(ProjectState(p, ws and prev_complete, p.slug in rows, complete))
             prev_complete = complete
+        ult_open = ws and R.ultimate_unlocked(self.content, passed)
+        for p in self.content.ultimate:
+            out.append(ProjectState(p, ult_open, p.slug in rows, R.project_complete(p, passed), ultimate=True))
         return out
 
     def current_project(self, states: list[ProjectState]) -> ProjectState | None:
-        return next((s for s in states if s.unlocked and not s.complete), None)
+        """The classic project she is on (None once the classic journey is done)."""
+        return next((s for s in states if s.unlocked and not s.complete and not s.ultimate), None)
+
+    def ultimate_open(self, passed: R.Passed | None = None) -> bool:
+        return self.workspace_created() and R.ultimate_unlocked(self.content, self.passed() if passed is None else passed)
+
+    def mode(self, unlocked: bool) -> str:
+        return "ultimate" if unlocked and self.settings()["look"] == "auto" else "classic"
 
     def goal(self) -> int:
         learner = self.store.learner()
@@ -197,6 +232,11 @@ class Engine:
         percent = R.meter_percent(self.content, passed, self.workspace_created())
         levels = self.content.journey.levels
         level, _ = R.level_for(levels, percent)
+        ult = self.ultimate_open(passed)
+        ult_index = -1
+        if ult and self.content.journey.ultimate:
+            ulevels = self.content.journey.ultimate.levels
+            ult_index = ulevels.index(R.level_for(ulevels, R.ultimate_percent(self.content, passed))[0])
         return R.Snapshot(
             total_xp=self.store.total_xp(),
             level_key=level.key,
@@ -207,6 +247,8 @@ class Engine:
             goal=self.goal(),
             badges=set(self.store.badges()),
             percent=percent,
+            ultimate_unlocked=ult,
+            ultimate_level_index=ult_index,
         )
 
     def badge_catalog(self) -> list[R.Badge]:
@@ -230,8 +272,10 @@ class Engine:
             self.store.record_meter(now.date(), R.meter_percent(self.content, passed, ws))
         rows = self.store.all_stage_rows()
         graded = {(p.slug, s.slug) for p in self.content.ordered for s in p.stages if s.graded}
-        quality = {(p.slug, s.slug) for p in self.content.ordered for s in p.stages if s.is_quality}
+        quality = {(p.slug, s.slug) for p in self.content.classic for s in p.stages if s.is_quality}
         days = self.store.active_days()
+        dsa_solved = self._dsa_solved_in_list()
+        ult_tier = self.content.journey.ultimate_tier
         facts = R.BadgeFacts(
             welcomed=self.store.learner() is not None,
             workspace_created=ws,
@@ -246,6 +290,11 @@ class Engine:
             reached_tiers={t.tier.key for t in statuses if t.reached},
             quality_total=len(quality),
             quality_passed=len(quality & passed),
+            ultimate_unlocked=ws and R.ultimate_unlocked(self.content, passed),
+            ultimate_complete=ult_tier is not None and any(t.reached and t.tier is ult_tier for t in statuses),
+            dsa_solved=len(dsa_solved),
+            dsa_total=len(self.content.dsa),
+            dsa_best_streak=R.day_streak((date.fromisoformat(r["day"]) for r in dsa_solved.values()), now.date())[1],
         )
         for key in R.earned_badges(facts, self.badge_catalog()):
             self.store.award_badge(key, self.stamp())
@@ -289,12 +338,28 @@ class Engine:
             return act("welcome", "Say hello to Bloom")
         if not self.workspace_created():
             return act("create-workspace", "Create my studio")
-        cur = self.current_project(self.project_states())
+        states = self.project_states()
+        cur = self.current_project(states)
         if cur is None:
-            return act("celebrate", "Celebrate your journey")
+            ult = [s for s in states if s.ultimate and s.unlocked]
+            if not ult:
+                return act("celebrate", "Celebrate your journey")
+            going = [s for s in ult if s.started and not s.complete]
+            if going:
+                latest = max(going, key=lambda s: self.store.last_activity(s.project.slug) or "")
+                return self._project_action(latest.project, act)
+            if any(not s.started for s in ult):
+                first = not any(s.started for s in ult)
+                # She chooses her own path, so no project is picked for her.
+                return act("start-project", "Pick your first standout project" if first else "Pick your next standout project")
+            return act("celebrate", "Celebrate Midnight Bloom")
         p = cur.project
         if not cur.started:
             return act("start-project", f"Start {p.name}", p.slug)
+        return self._project_action(p, act)
+
+    def _project_action(self, p: Project, act) -> dict:
+        """The next step inside a started project."""
         rows = self.store.stage_rows(p.slug)
         k = next((i for i, s in enumerate(p.stages) if not rows.get(s.slug, StageRow(p.slug, s.slug)).passed), None)
         if k is None:  # cannot happen (project not complete), but stay safe
@@ -338,11 +403,13 @@ class Engine:
             today_xp = self.store.xp_on(self.now().date())
             goal = self.goal()
             comeback = R.comeback(self.store.active_days(), self.now().date())
+            ult_open = ws_created and R.ultimate_unlocked(self.content, passed)
             site = self.workspace.site_status()
             ws = workspace_status(self.workspace_path())
             ws["created"] = ws_created
             return {
                 "preview": self.preview,
+                "mode": self.mode(ult_open),
                 "learner": self.store.learner(),
                 "settings": self.settings(),
                 "workspace": ws,
@@ -369,7 +436,44 @@ class Engine:
                 "next_action": self.next_action(),
                 "stats": self._stats(passed),
                 "site": {"running": site["running"], "url": site["url"]},
+                "ultimate": self._ultimate_state(passed) if ult_open else None,
+                "dsa": self._dsa_brief(),
             }
+
+    def _ultimate_state(self, passed: R.Passed) -> dict | None:
+        """state.ultimate (docs/ULTIMATE.md section 4). Only called once it is open."""
+        u = self.content.journey.ultimate
+        if u is None:
+            return None
+        percent = R.ultimate_percent(self.content, passed)
+        level, nxt = R.level_for(u.levels, percent)
+        rows = self.store.project_rows()
+        projects = []
+        for p in self.content.ultimate:
+            complete = R.project_complete(p, passed)
+            started = p.slug in rows
+            projects.append({
+                "slug": p.slug,
+                "name": p.name,
+                "status": "complete" if complete else ("started" if started else "available"),
+                "percent": self._project_percent(p, passed),
+                "tagline": p.tagline,
+                "icon": p.icon,
+                "color": p.color,
+            })
+        tier = self.content.journey.ultimate_tier
+        complete = any(t.reached for t in R.tier_statuses(self.content, passed) if t.tier is tier)
+        return {
+            "name": u.name,
+            "tagline": u.tagline,
+            "percent": percent,
+            "level": {"key": level.key, "title": level.title, "line": level.line, "next": {"title": nxt.title, "at": nxt.at} if nxt else None},
+            "projects": projects,
+            "complete": complete,
+            "skills": R.skill_percents(self.content, passed, ultimate=True),
+            "reveal": u.reveal,
+            "package": tier.package if tier else None,
+        }
 
     def _stats(self, passed: R.Passed) -> dict:
         return {
@@ -382,8 +486,11 @@ class Engine:
         with self.lock:
             passed = self.passed()
             states = self.project_states(passed)
+            ult_open = self.ultimate_open(passed)
             tiers = []
             for t in R.tier_statuses(self.content, passed):
+                if t.tier.ultimate and not ult_open:
+                    continue  # the secret level: nothing about it before tier-3
                 tiers.append(
                     {
                         "key": t.tier.key,
@@ -422,7 +529,7 @@ class Engine:
             elif cur is not None:
                 # Based on journey.yml, not on loaded content, so a project still being
                 # written never makes the current one look like the last.
-                order = self.content.journey.project_order
+                order = self.content.journey.classic_order
                 if order.index(cur.project.slug) + 1 < len(order):
                     teaser = {"teaser": True, "hint": f"A new project blooms when you finish {cur.project.name}"}
             return {
@@ -432,7 +539,19 @@ class Engine:
                 "teaser": teaser,
                 "promise": self.content.journey.promise,
                 "levels": [{"key": lv.key, "title": lv.title, "at": lv.at, "line": lv.line} for lv in self.content.journey.levels],
+                "ultimate": self._ultimate_journey() if ult_open else None,
             }
+
+    def _ultimate_journey(self) -> dict | None:
+        u = self.content.journey.ultimate
+        if u is None:
+            return None
+        return {
+            "name": u.name,
+            "tagline": u.tagline,
+            "reveal": u.reveal,
+            "levels": [{"key": lv.key, "title": lv.title, "at": lv.at, "line": lv.line} for lv in u.levels],
+        }
 
     def _project_percent(self, project: Project, passed: R.Passed) -> int:
         total = project.weight
@@ -475,6 +594,8 @@ class Engine:
                 "percent": self._project_percent(project, passed),
                 "current_stage": current,
                 "stages": stages,
+                "dependencies": project.dependencies,
+                "install_command": shown_add_command(project.dependencies) if project.dependencies else None,
             }
 
     def _stage_summary(self, s: Stage, row: StageRow, status: str) -> dict:
@@ -546,10 +667,11 @@ class Engine:
         with self.lock:
             earned = self.store.badges()
             visible = {s.project.slug for s in self.project_states() if s.visible}
+            ult_open = self.ultimate_open()
             return [
                 {"key": b.key, "title": b.title, "description": b.description, "earned_at": earned.get(b.key)}
                 for b in self.badge_catalog()
-                if b.project is None or b.project in visible
+                if (b.project is None or b.project in visible) and (not b.secret or ult_open)
             ]
 
     def meter_history(self) -> list[dict]:
@@ -585,6 +707,9 @@ class Engine:
             return {"ok": True, "log": log, "reward": reward, "workspace": workspace_status(ws)}
 
     def start_project(self, slug: str) -> dict:
+        """Scaffold the project into her studio and install its `dependencies` with
+        uv add (docs/ULTIMATE.md section 2). The project counts as started only once
+        both worked, so pressing Start again after a failure simply retries."""
         with self.lock:
             self._no_preview("Starting a project (it copies files into your studio)")
             project, state = self._project(slug)
@@ -593,16 +718,25 @@ class Engine:
             ws = self.workspace_path()
             if not workspace_status(ws)["ready"]:
                 raise BloomError(409, "Your studio is not ready yet.", "Create your studio first (Home or Settings).")
-            before = self.snapshot()
             try:
                 copied, skipped = self.workspace.scaffold(ws, project.scaffold_dir)
             except WorkspaceError as exc:
                 raise BloomError(exc.status, exc.error, exc.fix) from exc
+        deps = None
+        if project.dependencies:
+            # Outside the engine lock: a download may take minutes and the app must stay usable.
+            try:
+                deps = self.workspace.add_dependencies(ws, project.dependencies)
+            except WorkspaceError as exc:
+                raise BloomError(exc.status, exc.error, exc.fix, log=exc.log, command=shown_add_command(project.dependencies)) from exc
+        with self.lock:
+            before = self.snapshot()
             if self.store.start_project(slug, self.stamp()):
                 self.store.add_event(self.now(), "project-start", 0, project=slug)
             reward = self._reward(before)
             reward["copied"] = copied
             reward["skipped"] = skipped
+            reward["dependencies"] = deps
             return reward
 
     def lesson_done(self, slug: str, stage_slug: str) -> dict:
@@ -708,6 +842,126 @@ class Engine:
             project, _, stage, _, rows = self._stage(slug, stage_slug)
             passed = [s for s in project.stages[: stage.index] if rows.get(s.slug) and rows[s.slug].passed]
             return {"prompt": build_stage_prompt(project, stage, passed, self.workspace_path())}
+
+    # ---- DSA Daily (docs/ULTIMATE.md section 5) ---------------------------------------
+
+    def _dsa_by_slug(self) -> dict[str, DsaProblem]:
+        return {p.slug: p for p in self.content.dsa}
+
+    def _dsa_solved_in_list(self) -> dict[str, dict]:
+        known = self._dsa_by_slug()
+        return {k: v for k, v in self.store.dsa_solved().items() if k in known}
+
+    def _dsa_today_row(self) -> dict | None:
+        """Today's problem: assigned once per local day (the first unsolved one in
+        roadmap order) and stored, so a refresh never changes it."""
+        today = self.now().date()
+        row = self.store.dsa_daily(today)
+        if row is not None and row["slug"] in self._dsa_by_slug():
+            return row
+        solved = self.store.dsa_solved()
+        nxt = next((p for p in self.content.dsa if p.slug not in solved), None)
+        if nxt is None:
+            return None
+        if row is None:
+            self.store.set_dsa_daily(today, nxt.slug, self.stamp())
+        else:  # the stored slug left the list: move today on, keeping the swap flag
+            self.store.move_dsa_daily(today, nxt.slug)
+        return self.store.dsa_daily(today)
+
+    def _dsa_streak(self, solved: dict[str, dict]) -> tuple[int, int]:
+        return R.day_streak((date.fromisoformat(r["day"]) for r in solved.values()), self.now().date())
+
+    def _dsa_brief(self) -> dict:
+        """state.dsa, for the Home card."""
+        row = self._dsa_today_row()
+        solved = self._dsa_solved_in_list()
+        today = self.now().date().isoformat()
+        cur, best = self._dsa_streak(solved)
+        p = self._dsa_by_slug().get(row["slug"]) if row else None
+        return {
+            "today_title": p.title if p else None,
+            "today_done": any(r["day"] == today for r in solved.values()),
+            "solved": len(solved),
+            "streak": {"current": cur, "best": best},
+        }
+
+    def dsa(self) -> dict:
+        """GET /api/dsa."""
+        with self.lock:
+            row = self._dsa_today_row()
+            by_slug = self._dsa_by_slug()
+            solved = self._dsa_solved_in_list()
+            today_day = self.now().date().isoformat()
+            today = None
+            if row:
+                p = by_slug[row["slug"]]
+                today = {
+                    "slug": p.slug, "title": p.title, "difficulty": p.difficulty, "category": p.category,
+                    "url": p.url, "solved": p.slug in solved, "swapped": row["swapped"],
+                }
+            cur, best = self._dsa_streak(solved)
+            categories: dict[str, dict] = {}
+            for p in self.content.dsa:
+                c = categories.setdefault(p.category, {"name": p.category, "solved": 0, "total": 0})
+                c["total"] += 1
+                c["solved"] += p.slug in solved
+            recent = []
+            for slug, r in sorted(solved.items(), key=lambda kv: kv[1]["solved_at"], reverse=True)[: R.DSA_RECENT]:
+                p = by_slug[slug]
+                recent.append({"slug": slug, "title": p.title, "difficulty": p.difficulty, "day": r["day"], "minutes": r["minutes"], "note": r["note"]})
+            return {
+                "today": today,
+                "stats": {
+                    "solved": len(solved),
+                    "easy": sum(1 for s in solved if by_slug[s].difficulty == "Easy"),
+                    "medium": sum(1 for s in solved if by_slug[s].difficulty == "Medium"),
+                    "streak": {"current": cur, "best": best},
+                    "today_done": any(r["day"] == today_day for r in solved.values()),
+                },
+                "categories": list(categories.values()),
+                "recent": recent,
+            }
+
+    def dsa_solve(self, slug: str, minutes: int | None = None, note: str | None = None) -> dict:
+        """Self-reported: 40 XP for today's problem, 25 for any other. Solving the
+        same problem again changes nothing and earns nothing."""
+        with self.lock:
+            p = self._dsa_by_slug().get(slug)
+            if p is None:
+                raise BloomError(404, "That problem is not on Bloom's NeetCode list.", "Use the problem on your Home page.")
+            if minutes is not None and not 0 < minutes <= R.DSA_MINUTES_MAX:
+                raise BloomError(400, f"Minutes must be between 1 and {R.DSA_MINUTES_MAX}.", "Leave it empty if you did not time it.")
+            clean_note = " ".join((note or "").split())[: R.DSA_NOTE_MAX]
+            row = self._dsa_today_row()
+            daily = row is not None and row["slug"] == slug
+            before = self.snapshot()
+            now = self.now()
+            if self.store.add_dsa_solved(slug, now, minutes, clean_note, daily):
+                xp = R.XP["dsa_today"] if daily else R.XP["dsa_other"]
+                self.store.add_event(now, "dsa", xp, meta={"slug": slug, "daily": daily, "minutes": minutes})
+            reward = self._reward(before)
+            reward["dsa"] = self.dsa()
+            return reward
+
+    def dsa_swap(self) -> dict:
+        """Swap today's problem for the next unsolved one, once a day. Returns the new `today`."""
+        with self.lock:
+            row = self._dsa_today_row()
+            if row is None:
+                raise BloomError(409, "There is no problem to swap: you solved the whole list.", "Enjoy it: you can revisit any of them on LeetCode.")
+            if row["swapped"]:
+                raise BloomError(409, "You already swapped today's problem.", "Give this one a try; tomorrow brings a new one.")
+            solved = self.store.dsa_solved()
+            if row["slug"] in solved:
+                raise BloomError(409, "You already solved today's problem, so there is nothing to swap.", "A new one arrives tomorrow.")
+            probs = self.content.dsa
+            idx = next(i for i, p in enumerate(probs) if p.slug == row["slug"])
+            candidates = [p for p in probs[idx + 1:] + probs[:idx] if p.slug not in solved]
+            if not candidates:
+                raise BloomError(409, "This is the last problem left on the list, so there is nothing to swap to.", "You can do it.")
+            self.store.swap_dsa_daily(self.now().date(), candidates[0].slug)
+            return self.dsa()["today"]
 
     def reset(self) -> dict:
         with self.lock:

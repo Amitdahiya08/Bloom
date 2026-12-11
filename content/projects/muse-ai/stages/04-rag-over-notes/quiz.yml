@@ -1,0 +1,33 @@
+questions:
+  - q: Why are notes split into chunks before they are embedded?
+    options:
+      - Embedding models only accept one sentence
+      - So retrieval returns the focused passage that answers the question, and the prompt stays small enough for the context window
+      - Chunks are cheaper to store in SQLite
+      - To hide the notes from the model
+    answer: 1
+    why: Small, overlapping chunks make retrieval precise and keep the prompt short.
+  - q: What does a cosine similarity near 1 between a question's vector and a chunk's vector mean?
+    options:
+      - The texts have the same length
+      - The vectors point in nearly the same direction, so (for that embedding model) the texts are about the same thing
+      - The chunk is the first one in the store
+      - The chunk was added most recently
+    answer: 1
+    why: Cosine similarity compares direction, not length. Close to 1 means very similar, close to 0 means unrelated.
+  - q: Your company's policies change every week and answers must cite the policy. RAG or fine-tuning?
+    options:
+      - Fine-tuning, retrained every week
+      - RAG, because new documents are searchable as soon as they are indexed and answers can cite their source
+      - Neither, use a bigger model
+      - Raise the temperature
+    answer: 1
+    why: RAG changes the input, not the weights. It updates instantly and gives citations.
+  - q: No chunk scores above the minimum for a question. What should Muse do?
+    options:
+      - Send the three closest chunks anyway
+      - Send no notes and let the prompt's rule make the model say it does not know
+      - Raise a 500 error
+      - Retry with a higher temperature
+    answer: 1
+    why: Weak matches invite confident wrong answers. Saying "I do not know" is the honest result.

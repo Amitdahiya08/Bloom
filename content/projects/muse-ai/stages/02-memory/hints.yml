@@ -1,0 +1,21 @@
+nudge: Which three parts make up every prompt Muse sends, and which of them comes from the database?
+approach: >-
+  CHAT_PROMPT is ChatPromptTemplate.from_messages with ("system", SYSTEM_PROMPT),
+  MessagesPlaceholder("history") and ("human", "{input}"). history_messages filters the conversation's
+  messages to user/assistant, takes order_by("-id")[:settings.MUSE_HISTORY_LIMIT], reverses them and maps
+  each row to HumanMessage or AIMessage. build_messages invokes the template with history and input and
+  calls to_messages(). chat() builds messages, saves the user row, invokes the model, saves and returns the
+  assistant row. The viewset's messages action wires it to the API.
+almost: |
+  def history_messages(conversation: Conversation) -> list[BaseMessage]:
+      rows = conversation.messages.filter(role__in=[Message.Role.USER, Message.Role.ASSISTANT])
+      latest = list(rows.order_by("___")[: settings.___])
+      as_message = {Message.Role.USER: HumanMessage, Message.Role.ASSISTANT: ___}
+      return [as_message[row.role](row.content) for row in ___(latest)]
+
+
+  def chat(conversation: Conversation, text: str, *, model: BaseChatModel) -> Message:
+      messages = ___(conversation, text)
+      conversation.messages.create(role=Message.Role.USER, content=text)
+      reply = model.invoke(___)
+      return conversation.messages.create(role=Message.Role.___, content=str(reply.text))

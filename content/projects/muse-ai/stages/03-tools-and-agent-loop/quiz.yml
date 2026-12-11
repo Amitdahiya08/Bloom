@@ -1,0 +1,33 @@
+questions:
+  - q: When a model "calls" add_study_task, who actually runs the function?
+    options:
+      - The model, inside the Ollama server
+      - LangChain, automatically, as soon as the model replies
+      - Your code, which reads the tool call from the AIMessage and decides to run it
+      - The database
+    answer: 2
+    why: The model only produces a structured request (name, arguments, id). Your agent loop executes it and sends the result back.
+  - q: Why does the ToolMessage carry a tool_call_id?
+    options:
+      - It is the database id of the task
+      - So the model can match each result to the tool call it asked for, especially when it asked for several
+      - For logging only
+      - Ollama requires it for authentication
+    answer: 1
+    why: A model can request several tools at once. The id pairs each result with its request.
+  - q: What is the main difference between a chain and an agent?
+    options:
+      - Chains use tools, agents do not
+      - In a chain your code fixes the steps; in an agent the model chooses the next step (which tool, or stop) at run time
+      - Agents are always faster
+      - Chains need a database
+    answer: 1
+    why: Agents trade predictability for flexibility, which is why they need limits such as max_steps.
+  - q: The model asks for a tool that does not exist. What should the loop do?
+    options:
+      - Raise an exception and return 500
+      - Ignore it silently
+      - Send back an error ToolMessage for that call, and let the model try again
+      - Create the tool on the fly
+    answer: 2
+    why: Errors are information for the model. It can usually recover, and the user never sees a crash.

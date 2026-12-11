@@ -1,0 +1,33 @@
+questions:
+- q: Why log JSON with fields instead of a friendly sentence?
+  options:
+  - JSON is shorter
+  - Python cannot log sentences
+  - A log tool can filter and count by field (post_id, level, request_id) across every server, which free text cannot do reliably
+  - JSON logs are written faster to disk
+  answer: 2
+  why: Structured logs turn "grep and hope" into queries like "every ERROR for request r42" or "events per post".
+- q: A request arrives with X-Request-ID checkout-42. What should the middleware do?
+  options:
+  - Replace it with a new random ID
+  - Reject the request
+  - Ignore it and send no ID back
+  - Keep it, use it for every log line in this request and send it back in the response
+  answer: 3
+  why: Keeping an incoming ID lets one ID follow the request through every service, which is the whole point of a correlation ID.
+- q: Why does the formatter read the request ID from a ContextVar instead of a global variable?
+  options:
+  - Globals are slower
+  - Each request (thread or async task) sees its own value in a ContextVar, while a global would be overwritten by concurrent requests
+  - ContextVars are saved to the database
+  - logging forbids globals
+  answer: 1
+  why: Servers handle many requests at once. A ContextVar keeps each request's ID separate, and reset() restores it when the request ends.
+- q: events_accepted is 10,000 and events_processed is 6,000, and the gap grows every minute. What does it tell you?
+  options:
+  - Events arrive faster than the workers process them; the queue is backing up, so add workers or find the slow step
+  - Redis lost 4,000 events
+  - The metrics endpoint is broken
+  - Users are sending fake events
+  answer: 0
+  why: The difference is roughly the backlog in the queue. A growing backlog is the classic signal to scale consumers or apply backpressure.

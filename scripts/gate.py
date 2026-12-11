@@ -88,10 +88,16 @@ def gate_project(slug: str, only_until: str | None) -> bool:
     # Self-checked stages (graded: false) have no tests and no reference.
     stages = [s["slug"] for s in meta["stages"] if s.get("graded", True)]
     ws = GATE_DIR / slug / "ws"
+    deps = [str(d) for d in (meta.get("dependencies") or [])]
     ok = True
     print(f"== {slug} ({len(stages)} stages)")
     for k, stage in enumerate(stages):
         fresh_workspace(ws)
+        if deps:  # ultimate projects pull in extra packages (docs/ULTIMATE.md section 2)
+            add = subprocess.run([uv(), "add", "--quiet", "--project", str(ws), *deps], capture_output=True, text=True, timeout=600)
+            if add.returncode != 0:
+                print(f"  FAIL {stage}: uv add {' '.join(deps)} failed:\n{add.stderr[-1500:]}")
+                return False
         if (pdir / "scaffold").exists():
             copy_tree(pdir / "scaffold", ws)
         for prev in stages[:k]:

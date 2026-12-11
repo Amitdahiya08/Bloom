@@ -1,0 +1,33 @@
+questions:
+  - q: How does Muse's tracer learn about each model call and tool call without changing the agent loop's logic?
+    options:
+      - It reads the database after the request
+      - 'It is a LangChain callback handler, passed in config={"callbacks": [...]}, that receives events from every model and tool call'
+      - It patches the Ollama server
+      - It parses Django's log files
+    answer: 1
+    why: Callbacks are LangChain's built-in event hooks. The loop only passes the config along.
+  - q: Why do traces store token counts rather than only a cost in rupees or dollars?
+    options:
+      - Tokens are easier to display
+      - Prices change and differ between models, while token counts are facts about the run; cost can always be computed from them
+      - Costs are secret
+      - Local models have no tokens
+    answer: 1
+    why: Cost = tokens times the current price per token. Keeping the raw counts keeps the history useful.
+  - q: How do you test a feature whose exact wording changes from run to run?
+    options:
+      - You cannot test it
+      - With evals, a dataset of cases checked by scorers for properties like "blocked", "cites the right note" or "contains a phrase", tracked as a score
+      - With assertEqual on the full reply
+      - By reading every answer yourself before each release
+    answer: 1
+    why: Scorers check properties that must hold, not exact strings, and the scorecard catches regressions.
+  - q: A user found a bad answer in production. What should you do after fixing it?
+    options:
+      - Nothing more
+      - Add it to the eval dataset as a new case, so the eval run would catch it if it ever came back
+      - Delete its trace
+      - Raise the temperature
+    answer: 1
+    why: Real failures make the best eval cases. The dataset grows with your product.

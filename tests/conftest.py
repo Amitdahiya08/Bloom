@@ -33,6 +33,8 @@ JOURNEY = {
         {"key": "data", "label": "Databases & ORM"},
         {"key": "quality", "label": "Clean code & SOLID"},
         {"key": "tools", "label": "Git & tools"},
+        {"key": "infra", "label": "Infra: queues, caches & streams"},
+        {"key": "ai", "label": "AI & agents"},
     ],
     "tiers": [
         {
@@ -45,7 +47,23 @@ JOURNEY = {
             "headline": "Ready for 8 LPA.", "unlocked_message": "Tier two unlocked.",
             "next_teaser": "", "projects": ["gamma-app"],
         },
+        {
+            "key": "ultimate", "order": 3, "ultimate": True, "name": "Standout Engineer", "package": "15+ LPA",
+            "headline": "Interviewers lean in.", "unlocked_message": "Secret tier reached.",
+            "next_teaser": "", "projects": ["omega-pay", "sigma-ai", "zeta-live"],  # zeta-live is never written
+        },
     ],
+    "ultimate": {
+        "name": "Midnight Bloom",
+        "tagline": "The secret level.",
+        "reveal": "You found the hidden level.",
+        "levels": [
+            {"key": "moonflower", "title": "Moonflower", "at": 0, "line": "Opened."},
+            {"key": "starlight", "title": "Starlight", "at": 35, "line": "Glowing."},
+            {"key": "supernova", "title": "Supernova", "at": 70, "line": "Bright."},
+            {"key": "midnight-bloom", "title": "Midnight Bloom", "at": 100, "line": "All done."},
+        ],
+    },
     "promise": {"headline": "By the end you will be able to...", "outcomes": ["Build things", "Explain things"]},
 }
 
@@ -64,6 +82,34 @@ PROJECTS = {
         ("01-only", "Only gamma", True, {"data": 3, "web": 1}),
     ]),
 }
+CLASSIC = list(PROJECTS)
+
+# Midnight Bloom fixture projects (docs/ULTIMATE.md); "zeta-live" is listed in the
+# journey but never written, like a project another author has not finished yet.
+PROJECTS.update({
+    "omega-pay": ("Omega Pay", "omega", [
+        ("01-ledger", "Ledger omega", True, {"infra": 2, "data": 1}),
+        ("02-outbox", "Outbox omega", True, {"infra": 3}),
+        ("03-fraud", "Fraud omega", True, {"infra": 2, "quality": 1}),
+    ]),
+    "sigma-ai": ("Sigma Muse", "sigma", [
+        ("01-chat", "Chat sigma", True, {"ai": 3}),
+        ("02-rag", "Rag sigma", True, {"ai": 2, "data": 1}),
+    ]),
+})
+ULTIMATE = ["omega-pay", "sigma-ai"]
+SECRET_WORDS = ["Midnight", "Standout", "15+ LPA", "Moonflower", "Interviewers lean in", "hidden level",
+                "Infra", "AI & agents", "zeta-live", "Secret tier"]
+DEPENDENCIES = {"omega-pay": ["fakeredis>=2.26,<3", "redis>=5.2,<7"]}
+
+DSA = {"problems": [
+    {"slug": "contains-duplicate", "title": "Contains Duplicate", "difficulty": "Easy", "category": "Arrays & Hashing", "order": 1},
+    {"slug": "group-anagrams", "title": "Group Anagrams", "difficulty": "Medium", "category": "Arrays & Hashing", "order": 2},
+    {"slug": "valid-palindrome", "title": "Valid Palindrome", "difficulty": "Easy", "category": "Two Pointers", "order": 3},
+    {"slug": "3sum", "title": "3Sum", "difficulty": "Medium", "category": "Two Pointers", "order": 4},
+    {"slug": "valid-parentheses", "title": "Valid Parentheses", "difficulty": "Easy", "category": "Stack", "order": 5},
+    {"slug": "min-stack", "title": "Min Stack", "difficulty": "Medium", "category": "Stack", "order": 6},
+]}
 
 LESSON = """---
 title: {title}
@@ -164,6 +210,8 @@ def write_project(projects_dir: Path, slug: str) -> Path:
         "skills": sorted({k for *_, w in stages for k in w}),
         "stages": [{"slug": s, "name": n, "build_minutes": 20, "graded": g, "weights": w} for s, n, g, w in stages],
     }
+    if slug in DEPENDENCIES:
+        meta["dependencies"] = DEPENDENCIES[slug]
     pdir.mkdir(parents=True)
     (pdir / "project.yml").write_text(yaml.safe_dump(meta, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (pdir / "intro.md").write_text(INTRO.format(name=name), encoding="utf-8")
@@ -186,9 +234,12 @@ def write_project(projects_dir: Path, slug: str) -> Path:
     return pdir
 
 
-def make_content(root: Path, projects: list[str] | None = None) -> Path:
+def make_content(root: Path, projects: list[str] | None = None, journey: dict | None = None, dsa: bool = True) -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "journey.yml").write_text(yaml.safe_dump(JOURNEY, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (root / "journey.yml").write_text(yaml.safe_dump(journey or JOURNEY, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    if dsa:
+        (root / "dsa").mkdir(exist_ok=True)
+        (root / "dsa" / "neetcode150.yml").write_text(yaml.safe_dump(DSA, allow_unicode=True, sort_keys=False), encoding="utf-8")
     shutil.copytree(ROOT / "content" / "starter", root / "starter", ignore=shutil.ignore_patterns(".venv", "__pycache__", "db.sqlite3"))
     for slug in projects if projects is not None else list(PROJECTS):
         write_project(root / "projects", slug)
@@ -288,4 +339,30 @@ def ready(client, engine, config, monkeypatch):
     assert r.status_code == 200, r.text
     r = client.post("/api/workspace/create", json={})
     assert r.status_code == 200, r.text
+    # project dependencies (uv add) are faked; tests that care replace this again
+    monkeypatch.setattr(engine.workspace, "add_dependencies", lambda ws, deps: {"ok": True, "command": "uv add " + " ".join(f'"{d}"' for d in deps), "log": "fake", "skipped": False})
     return ctl
+
+
+def finish_project(client, slug: str) -> dict:
+    """Start a project and pass every stage over the API. Returns the last reward."""
+    client.post(f"/api/projects/{slug}/start")
+    reward = {}
+    for stage_slug, _name, graded, _w in PROJECTS[slug][2]:
+        base = f"/api/projects/{slug}/stages/{stage_slug}"
+        if graded:
+            r = client.post(base + "/run")
+            assert r.status_code == 200, r.text
+            reward = r.json()["reward"]
+        else:
+            r = client.post(base + "/checklist", json={"items": [True, True, True]})
+            assert r.status_code == 200, r.text
+            reward = r.json()
+    return reward
+
+
+def finish_classic(client) -> dict:
+    reward = {}
+    for slug in CLASSIC:
+        reward = finish_project(client, slug)
+    return reward

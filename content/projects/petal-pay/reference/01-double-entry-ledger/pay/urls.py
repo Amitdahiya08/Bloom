@@ -1,0 +1,14 @@
+"""URLs for the Petal Pay API. studio/urls.py includes them under /api/pay/."""
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from pay import views
+
+app_name = "pay"
+
+router = DefaultRouter()
+router.register("wallets", views.WalletViewSet, basename="wallet")
+
+urlpatterns = [
+    path("", include(router.urls)),
+]

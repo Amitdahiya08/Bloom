@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Clock, Hammer, NotebookPen, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Clock, Hammer, NotebookPen, Rocket, Sparkles, X } from "lucide-react";
 import { api, normaliseQuizState, post, stagePath, type QuizAnswerState, type QuizResponse, type StageDetail, type StepKey } from "../api.ts";
 import { useReward } from "../rewards.tsx";
 import { Markdown } from "../components/Markdown.tsx";
@@ -9,16 +9,18 @@ import { BuildWithAI, Checklist, CommandHelpers, HintLadder } from "../component
 import { RunPanel } from "../components/RunPanel.tsx";
 import { Crumbs, ErrorState, Loading } from "../components/ui.tsx";
 import { Flower } from "../components/Art.tsx";
+import { useIsMission } from "../App.tsx";
+import { NightArt } from "../components/Midnight.tsx";
 
 type Step = "learn" | "quiz" | "build" | "recall";
-const STEPS: { key: Step; api: StepKey; label: string; icon: typeof BookOpen }[] = [
-  { key: "learn", api: "lesson", label: "Learn", icon: BookOpen },
-  { key: "quiz", api: "quiz", label: "Quiz", icon: Sparkles },
-  { key: "build", api: "build", label: "Build", icon: Hammer },
-  { key: "recall", api: "recall", label: "Recall", icon: NotebookPen },
+const STEPS: { key: Step; api: StepKey; label: string; mission: string; icon: typeof BookOpen }[] = [
+  { key: "learn", api: "lesson", label: "Learn", mission: "Briefing", icon: BookOpen },
+  { key: "quiz", api: "quiz", label: "Quiz", mission: "Check", icon: Sparkles },
+  { key: "build", api: "build", label: "Build", mission: "Ship it", icon: Hammer },
+  { key: "recall", api: "recall", label: "Recall", mission: "Debrief", icon: NotebookPen },
 ];
 
-function Stepper({ step, status, onPick }: { step: Step; status: StageDetail["status"]; onPick: (s: Step) => void }) {
+function Stepper({ step, status, onPick, mission }: { step: Step; status: StageDetail["status"]; onPick: (s: Step) => void; mission: boolean }) {
   return (
     <ol className="card flex items-center gap-1 p-1.5 sm:gap-2 sm:p-2" aria-label="Stage steps">
       {STEPS.map((s, i) => {
@@ -29,11 +31,11 @@ function Stepper({ step, status, onPick }: { step: Step; status: StageDetail["st
             <button
               onClick={() => onPick(s.key)}
               aria-current={active ? "step" : undefined}
-              aria-label={`${s.label}${done ? " (done)" : ""}`}
+              aria-label={`${mission ? s.mission : s.label}${done ? " (done)" : ""}`}
               className={`flex w-full items-center justify-center gap-1.5 rounded-2xl px-2 py-2 text-sm font-bold transition sm:justify-start sm:px-3 ${active ? "bg-gradient-to-r from-rose-500 to-rose-400 text-white shadow-md" : done ? "text-mint-600 hover:bg-mint-100/60 dark:text-mint-400 dark:hover:bg-plum-800" : "text-plum-500 hover:bg-blush-100 dark:text-plum-400 dark:hover:bg-plum-800"}`}
             >
               <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs ${active ? "bg-white/25" : done ? "bg-mint-400 text-white" : "bg-blush-100 dark:bg-plum-800"}`}>{done ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
-              <span className={active ? "" : "hidden sm:inline"}>{s.label}</span>
+              <span className={active ? "whitespace-nowrap" : "hidden whitespace-nowrap sm:inline"}>{mission ? s.mission : s.label}</span>
             </button>
             {i < STEPS.length - 1 && <span className={`hidden h-0.5 w-4 shrink-0 rounded sm:block ${done ? "bg-mint-400" : "bg-blush-200 dark:bg-plum-700"}`} />}
           </li>
@@ -52,6 +54,7 @@ export function StagePage() {
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ["stage", slug, stage], queryFn: () => api<StageDetail>(`/projects/${slug}/stages/${stage}`) });
   const s = q.data;
+  const mission = useIsMission(slug);
   const step = (params.get("step") as Step | null) ?? (s ? defaultStep(s) : "learn");
   const go = (to: Step) => {
     setParams({ step: to }, { replace: false });
@@ -66,35 +69,35 @@ export function StagePage() {
     <div className="space-y-5">
       <Crumbs items={[{ to: "/journey", label: "Journey" }, { to: `/projects/${slug}`, label: projectName }, { label: s.name }]} />
       <div>
-        <p className="eyebrow">{projectName}</p>
+        <p className="eyebrow">{mission ? `${projectName} · mission` : projectName}</p>
         <h1 className="text-3xl font-bold sm:text-4xl">{s.name}</h1>
       </div>
       <div className="sticky top-[var(--header-h,57px)] z-20 -mx-1 px-1 py-1">
-        <Stepper step={step} status={s.status} onPick={go} />
+        <Stepper step={step} status={s.status} onPick={go} mission={mission} />
       </div>
-      {step === "learn" && <Learn s={s} project={slug} onNext={() => go("quiz")} />}
-      {step === "quiz" && <Quiz s={s} project={slug} onNext={() => go("build")} />}
-      {step === "build" && <Build s={s} project={slug} onRecall={() => go("recall")} />}
-      {step === "recall" && <Recall s={s} project={slug} />}
+      {step === "learn" && <Learn s={s} project={slug} onNext={() => go("quiz")} mission={mission} />}
+      {step === "quiz" && <Quiz s={s} project={slug} onNext={() => go("build")} mission={mission} />}
+      {step === "build" && <Build s={s} project={slug} onRecall={() => go("recall")} mission={mission} />}
+      {step === "recall" && <Recall s={s} project={slug} mission={mission} />}
     </div>
   );
 }
 
-function NextStageButton({ s, project, className = "" }: { s: StageDetail; project: string; className?: string }) {
+function NextStageButton({ s, project, className = "", mission = false }: { s: StageDetail; project: string; className?: string; mission?: boolean }) {
   if (s.next && !s.next.locked)
     return (
       <Link to={stagePath(s.next.project ?? project, s.next.slug, "learn")} className={`btn-primary px-6 py-3 text-base ${className}`}>
-        Next stage: {s.next.name} <ArrowRight size={18} />
+        {mission ? "Next mission" : "Next stage"}: {s.next.name} <ArrowRight size={18} />
       </Link>
     );
   return (
     <Link to={`/projects/${project}`} className={`btn-primary px-6 py-3 text-base ${className}`}>
-      See {s.project?.name ?? "your project"} bloom <ArrowRight size={18} />
+      {mission ? `Back to ${s.project?.name ?? "the project"}` : `See ${s.project?.name ?? "your project"} bloom`} <ArrowRight size={18} />
     </Link>
   );
 }
 
-function Learn({ s, project, onNext }: { s: StageDetail; project: string; onNext: () => void }) {
+function Learn({ s, project, onNext, mission }: { s: StageDetail; project: string; onNext: () => void; mission: boolean }) {
   const celebrate = useReward();
   const btn = useRef<HTMLButtonElement>(null);
   const done = s.status.lesson === "done";
@@ -109,20 +112,20 @@ function Learn({ s, project, onNext }: { s: StageDetail; project: string; onNext
     <article className="card p-5 sm:p-9">
       <div className="mb-6 flex flex-wrap items-center gap-3 border-b border-blush-200 pb-5 dark:border-plum-800">
         <span className="chip bg-blush-100 text-rose-600 dark:bg-plum-800 dark:text-rose-300">
-          <Clock size={12} /> {s.lesson.minutes} min read
+          <Clock size={12} /> {mission ? `Mission briefing · ${s.lesson.minutes} min` : `${s.lesson.minutes} min read`}
         </span>
         <p className="muted w-full text-lg">{s.lesson.summary}</p>
       </div>
       <Markdown md={s.lesson.md} />
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-blush-100 to-lav-100 p-5 dark:from-plum-800 dark:to-plum-850">
-        <p className="font-display text-lg font-bold">{done ? "You have read this one ♡" : "Finished reading?"}</p>
+        <p className="font-display text-lg font-bold">{done ? (mission ? "Briefing absorbed ✦" : "You have read this one ♡") : mission ? "Briefing absorbed?" : "Finished reading?"}</p>
         {done ? (
           <button className="btn-primary px-6 py-3 text-base" onClick={onNext}>
-            On to the quiz <ArrowRight size={18} />
+            {mission ? "Systems check" : "On to the quiz"} <ArrowRight size={18} />
           </button>
         ) : (
           <button ref={btn} className="btn-primary px-6 py-3 text-base" onClick={() => m.mutate()} disabled={m.isPending}>
-            <Check size={18} /> I've read it
+            <Check size={18} /> {mission ? "Got it, brief me on the build" : "I've read it"}
           </button>
         )}
       </div>
@@ -179,7 +182,7 @@ function QuizCard({ i, q, state, onAnswer, onRetry, pending }: { i: number; q: S
   );
 }
 
-function Quiz({ s, project, onNext }: { s: StageDetail; project: string; onNext: () => void }) {
+function Quiz({ s, project, onNext, mission }: { s: StageDetail; project: string; onNext: () => void; mission: boolean }) {
   const celebrate = useReward();
   const qc = useQueryClient();
   const [answers, setAnswers] = useState<(QuizAnswerState | null)[]>(() => normaliseQuizState(s.quiz_state, s.quiz.length));
@@ -199,7 +202,10 @@ function Quiz({ s, project, onNext }: { s: StageDetail; project: string; onNext:
   const all = answered === s.quiz.length;
   return (
     <div className="space-y-4">
-      <p className="muted text-sm">Quick check, no pressure: {s.quiz.length > 0 ? "tap an answer and you will see why straight away." : "this stage has no quiz."}</p>
+      <p className="muted text-sm">
+        {mission ? "Systems check, the kind interviewers ask: " : "Quick check, no pressure: "}
+        {s.quiz.length > 0 ? "tap an answer and you will see why straight away." : "this stage has no quiz."}
+      </p>
       {s.quiz.map((q, i) => (
         <QuizCard
           key={i}
@@ -214,9 +220,11 @@ function Quiz({ s, project, onNext }: { s: StageDetail; project: string; onNext:
       {m.error && <ErrorState error={m.error} />}
       {(all || s.quiz.length === 0) && (
         <div className="animate-rise flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-blush-100 to-lav-100 p-5 dark:from-plum-800 dark:to-plum-850">
-          <p className="font-display text-lg font-bold">{s.quiz.length ? (correct === s.quiz.length ? "All right! Your brain is ready to build." : `${correct} right. The rest will click while you build.`) : "Ready to build."}</p>
+          <p className="font-display text-lg font-bold">
+            {s.quiz.length ? (correct === s.quiz.length ? (mission ? "All green. You are cleared to build." : "All right! Your brain is ready to build.") : `${correct} right. The rest will click while you build.`) : "Ready to build."}
+          </p>
           <button className="btn-primary px-6 py-3 text-base" onClick={onNext}>
-            Let's build it <ArrowRight size={18} />
+            {mission ? "Ship it" : "Let's build it"} {mission ? <Rocket size={18} /> : <ArrowRight size={18} />}
           </button>
         </div>
       )}
@@ -224,18 +232,25 @@ function Quiz({ s, project, onNext }: { s: StageDetail; project: string; onNext:
   );
 }
 
-function Build({ s, project, onRecall }: { s: StageDetail; project: string; onRecall: () => void }) {
+function Build({ s, project, onRecall, mission }: { s: StageDetail; project: string; onRecall: () => void; mission: boolean }) {
   const passed = s.status.build === "done";
   return (
     <div className="space-y-5">
-      {passed && <PassedBar s={s} project={project} onRecall={onRecall} />}
+      {passed && <PassedBar s={s} project={project} onRecall={onRecall} mission={mission} />}
       <article className="card p-5 sm:p-9">
+        {mission && (
+          <div className="mb-6 flex flex-wrap items-center gap-3 border-b border-blush-200 pb-4 dark:border-plum-800">
+            <Rocket size={18} className="text-rose-500 dark:text-rose-300" />
+            <p className="font-display text-lg font-bold">The contract</p>
+            <p className="muted w-full text-sm sm:w-auto sm:flex-1">Here is what it must do. How you build it is your call; the checks only care about the contract.</p>
+          </div>
+        )}
         <Markdown md={s.brief_md} />
       </article>
       <BuildWithAI project={project} stage={s.slug} />
       {s.graded ? (
         <section className="card p-5 sm:p-6">
-          <h3 className="mb-3 font-display text-lg font-bold">Check your work</h3>
+          <h3 className="mb-3 font-display text-lg font-bold">{mission ? "Run the checks, then ship it" : "Check your work"}</h3>
           <RunPanel project={project} stage={s.slug} lastRun={s.last_run} />
         </section>
       ) : (
@@ -249,27 +264,35 @@ function Build({ s, project, onRecall }: { s: StageDetail; project: string; onRe
   );
 }
 
-function PassedBar({ s, project, onRecall }: { s: StageDetail; project: string; onRecall: () => void }) {
+function PassedBar({ s, project, onRecall, mission }: { s: StageDetail; project: string; onRecall: () => void; mission: boolean }) {
   return (
     <div className="animate-rise flex flex-wrap items-center gap-4 rounded-3xl bg-gradient-to-r from-mint-100 via-blush-100 to-lav-100 p-5 dark:from-mint-400/15 dark:via-plum-850 dark:to-plum-850">
-      <Flower size={52} color="#5fd3a5" />
+      {mission ? <NightArt level="supernova" size={52} /> : <Flower size={52} color="#5fd3a5" />}
       <div className="min-w-[13rem] flex-1">
-        <p className="font-display text-xl font-bold">Stage passed. You built this!</p>
-        <p className="muted text-sm">{s.next ? "Keep the momentum: the next stage is ready." : "That was the last stage. Your whole project has bloomed!"}</p>
+        <p className="font-display text-xl font-bold">{mission ? "Shipped. Every check is green." : "Stage passed. You built this!"}</p>
+        <p className="muted text-sm">
+          {mission
+            ? s.next
+              ? "That is a line for your resume. The next mission is unlocked."
+              : "Mission complete. This project now belongs at the top of your resume."
+            : s.next
+              ? "Keep the momentum: the next stage is ready."
+              : "That was the last stage. Your whole project has bloomed!"}
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
         {s.status.recall !== "done" && (
           <button className="btn-soft" onClick={onRecall}>
-            <NotebookPen size={16} /> Recall notes +15 XP
+            <NotebookPen size={16} /> {mission ? "Debrief" : "Recall notes"} +15 XP
           </button>
         )}
-        <NextStageButton s={s} project={project} />
+        <NextStageButton s={s} project={project} mission={mission} />
       </div>
     </div>
   );
 }
 
-function Recall({ s, project }: { s: StageDetail; project: string }) {
+function Recall({ s, project, mission }: { s: StageDetail; project: string; mission: boolean }) {
   const celebrate = useReward();
   const btn = useRef<HTMLButtonElement>(null);
   const done = s.status.recall === "done";
@@ -281,7 +304,9 @@ function Recall({ s, project }: { s: StageDetail; project: string }) {
   return (
     <div className="space-y-5">
       <article className="card p-5 sm:p-9">
-        <p className="muted mb-4 text-sm">Read these as if an interviewer just asked. Tap a question, answer it in your head, then peek.</p>
+        <p className="muted mb-4 text-sm">
+          {mission ? "Debrief like it is the real interview: answer out loud in under a minute, then compare." : "Read these as if an interviewer just asked. Tap a question, answer it in your head, then peek."}
+        </p>
         <Markdown md={s.recall_md} />
       </article>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-blush-100 to-lav-100 p-5 dark:from-plum-800 dark:to-plum-850">
@@ -291,17 +316,17 @@ function Recall({ s, project }: { s: StageDetail; project: string }) {
               <CheckCircle2 className="text-mint-600" /> Locked in
             </>
           ) : (
-            "Revised it?"
+            mission ? "Debriefed?" : "Revised it?"
           )}
         </p>
         <div className="flex flex-wrap gap-2">
           {!done && (
             <button ref={btn} className={passed ? "btn-soft" : "btn-primary px-6 py-3 text-base"} onClick={() => m.mutate()} disabled={m.isPending}>
-              <Check size={18} /> I revised this
+              <Check size={18} /> {mission ? "Debrief done" : "I revised this"}
             </button>
           )}
           {passed ? (
-            <NextStageButton s={s} project={project} />
+            <NextStageButton s={s} project={project} mission={mission} />
           ) : (
             <Link to={stagePath(project, s.slug, "build")} className="btn-ghost">
               <ArrowLeft size={16} /> Back to build

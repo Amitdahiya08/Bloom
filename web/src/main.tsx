@@ -5,6 +5,9 @@ import { RouterProvider } from "react-router";
 import "@fontsource-variable/quicksand";
 import "@fontsource-variable/nunito";
 import "@fontsource/jetbrains-mono/400.css";
+// Midnight Bloom: a sharper display face and a serif for the reveal title.
+import "@fontsource-variable/outfit";
+import "@fontsource/cormorant-garamond/600-italic.css";
 import "./index.css";
 import { router } from "./App.tsx";
 import { setMockHandler } from "./api.ts";

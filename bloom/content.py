@@ -23,6 +23,20 @@ STAGE_FILES = ["lesson.md", "quiz.yml", "brief.md", "hints.yml", "recall.md"]
 STAGE_SLUG_RE = re.compile(r"^(\d\d)-[a-z0-9]+(?:-[a-z0-9]+)*$")
 PROJECT_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+# A PyPI requirement as uv add takes it: a name, optional [extras], optional version
+# specifiers. No URLs, paths, markers or options (it becomes a command argument).
+REQUIREMENT_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+    r"(?:\[[A-Za-z0-9._-]+(?:,[A-Za-z0-9._-]+)*\])?"
+    r"(?:\s*(?:===|==|!=|~=|>=|<=|>|<)\s*[A-Za-z0-9.*+!_-]+(?:\s*,\s*(?:===|==|!=|~=|>=|<=|>|<)\s*[A-Za-z0-9.*+!_-]+)*)?$"
+)
+DSA_FILE = Path("dsa") / "neetcode150.yml"
+DSA_DIFFICULTIES = ("Easy", "Medium")
+DSA_CATEGORIES = [
+    "Arrays & Hashing", "Two Pointers", "Sliding Window", "Stack", "Binary Search", "Linked List", "Trees",
+    "Tries", "Heap / Priority Queue", "Backtracking", "Greedy", "Intervals", "Math & Geometry", "Bit Manipulation",
+]  # Graphs and Dynamic Programming are left out on purpose: too advanced for the daily pick
+DSA_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 IGNORED_NAMES = {"__pycache__", ".DS_Store"}
 
 
@@ -91,6 +105,7 @@ class Project:
     stages: list[Stage]
     intro_md: str
     dir: Path
+    dependencies: list[str] = field(default_factory=list)  # PyPI requirements, installed with uv add on start
 
     @property
     def scaffold_dir(self) -> Path:
@@ -132,6 +147,17 @@ class Tier:
     unlocked_message: str
     next_teaser: str
     projects: list[str]
+    ultimate: bool = False  # the secret level (docs/ULTIMATE.md); hidden until tier-3 is reached
+
+
+@dataclass
+class Ultimate:
+    """journey.yml `ultimate:` block: Midnight Bloom's name, reveal copy and its own levels."""
+
+    name: str
+    tagline: str
+    reveal: str
+    levels: list[Level]
 
 
 @dataclass
@@ -141,10 +167,28 @@ class Journey:
     skills: list[Skill]
     tiers: list[Tier]
     promise: dict[str, Any]
+    ultimate: Ultimate | None = None
 
     @property
     def project_order(self) -> list[str]:
         return [p for t in self.tiers for p in t.projects]
+
+    @property
+    def classic_tiers(self) -> list[Tier]:
+        return [t for t in self.tiers if not t.ultimate]
+
+    @property
+    def ultimate_tier(self) -> Tier | None:
+        return next((t for t in self.tiers if t.ultimate), None)
+
+    @property
+    def classic_order(self) -> list[str]:
+        return [p for t in self.classic_tiers for p in t.projects]
+
+    @property
+    def ultimate_order(self) -> list[str]:
+        t = self.ultimate_tier
+        return list(t.projects) if t else []
 
     def tier_of(self, project_slug: str) -> Tier | None:
         return next((t for t in self.tiers if project_slug in t.projects), None)
@@ -158,6 +202,9 @@ class Content:
     errors: dict[str, list[str]] = field(default_factory=dict)
     warnings: dict[str, list[str]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
+    dsa: list[DsaProblem] = field(default_factory=list)
+    dsa_errors: list[str] = field(default_factory=list)
+    dsa_found: bool = False
 
     @property
     def starter_dir(self) -> Path:
@@ -165,8 +212,32 @@ class Content:
 
     @property
     def ordered(self) -> list[Project]:
-        """Loaded projects in journey order (missing or broken ones left out)."""
+        """Loaded projects in journey order (missing or broken ones left out),
+        classic and ultimate. The meter and levels use `classic`, never this."""
         return [self.projects[s] for s in self.journey.project_order if s in self.projects]
+
+    @property
+    def classic(self) -> list[Project]:
+        """Loaded projects of tiers 1-3: the engineer meter, levels and tier percents."""
+        return [self.projects[s] for s in self.journey.classic_order if s in self.projects]
+
+    @property
+    def ultimate(self) -> list[Project]:
+        """Loaded Midnight Bloom projects (they have their own meter)."""
+        return [self.projects[s] for s in self.journey.ultimate_order if s in self.projects]
+
+
+@dataclass
+class DsaProblem:
+    slug: str
+    title: str
+    difficulty: str
+    category: str
+    order: int
+
+    @property
+    def url(self) -> str:
+        return f"https://leetcode.com/problems/{self.slug}/"
 
 
 # ---------------------------------------------------------------------------- markdown
@@ -309,17 +380,7 @@ def load_journey(path: Path) -> Journey:
     if errors:
         raise ContentError("\n".join(errors))
 
-    levels: list[Level] = []
-    for i, lv in enumerate(data["levels"] or []):
-        w = f"{where} levels[{i}]"
-        if not isinstance(lv, dict):
-            errors.append(f"{w}: must be a mapping with key, title, at, line.")
-            continue
-        levels.append(Level(_str(lv, "key", w, errors), _str(lv, "title", w, errors), _int(lv, "at", w, errors, 0, 100), _str(lv, "line", w, errors)))
-    if levels and levels[0].at != 0:
-        errors.append(f'{where}: the first level must start "at: 0".')
-    if [lv.at for lv in levels] != sorted(lv.at for lv in levels):
-        errors.append(f"{where}: levels must be in increasing order of `at`.")
+    levels = _levels(data["levels"], f"{where} levels", errors)
 
     skills: list[Skill] = []
     for i, sk in enumerate(data["skills"] or []):
@@ -344,8 +405,13 @@ def load_journey(path: Path) -> Journey:
             if p in seen_projects:
                 errors.append(f'{w}: project "{p}" appears in more than one tier.')
             seen_projects.add(p)
+        ultimate = t.get("ultimate", False)
+        if not isinstance(ultimate, bool):
+            errors.append(f'{w}: "ultimate" must be true or false (got {ultimate!r}).')
+            ultimate = False
         tiers.append(
             Tier(
+                ultimate=ultimate,
                 key=_str(t, "key", w, errors),
                 order=_int(t, "order", w, errors),
                 name=_str(t, "name", w, errors),
@@ -357,6 +423,21 @@ def load_journey(path: Path) -> Journey:
             )
         )
 
+    ult_tiers = [t for t in tiers if t.ultimate]
+    if not [t for t in tiers if not t.ultimate]:
+        errors.append(f"{where}: needs at least one tier that is not ultimate.")
+    if len(ult_tiers) > 1:
+        errors.append(f"{where}: only one tier may have \"ultimate: true\" (found {len(ult_tiers)}).")
+    if ult_tiers and tiers[-1] is not ult_tiers[0]:
+        errors.append(f'{where}: the "ultimate: true" tier must be the last tier.')
+    if len({t.key for t in tiers}) != len(tiers):
+        errors.append(f"{where}: two tiers have the same key.")
+    ultimate_block = _ultimate(data.get("ultimate"), where, errors)
+    if ult_tiers and ultimate_block is None and "ultimate" not in data:
+        errors.append(f'{where}: a tier has "ultimate: true", so journey.yml needs an "ultimate:" block (name, tagline, reveal, levels).')
+    if ultimate_block is not None and not ult_tiers:
+        errors.append(f'{where}: has an "ultimate:" block but no tier with "ultimate: true".')
+
     promise = data["promise"]
     if not isinstance(promise, dict) or not isinstance(promise.get("outcomes"), list):
         errors.append(f'{where}: "promise" must have "headline" and a list of "outcomes".')
@@ -364,7 +445,93 @@ def load_journey(path: Path) -> Journey:
     app = data["app"] if isinstance(data["app"], dict) else {}
     if errors:
         raise ContentError("\n".join(errors))
-    return Journey(app=app, levels=levels, skills=skills, tiers=tiers, promise=promise)
+    return Journey(app=app, levels=levels, skills=skills, tiers=tiers, promise=promise, ultimate=ultimate_block)
+
+
+def _levels(raw: Any, where: str, errors: list[str]) -> list[Level]:
+    if not isinstance(raw, list) or not raw:
+        errors.append(f"{where}: must be a non-empty list of levels (key, title, at, line).")
+        return []
+    levels: list[Level] = []
+    for i, lv in enumerate(raw):
+        w = f"{where}[{i}]"
+        if not isinstance(lv, dict):
+            errors.append(f"{w}: must be a mapping with key, title, at, line.")
+            continue
+        levels.append(Level(_str(lv, "key", w, errors), _str(lv, "title", w, errors), _int(lv, "at", w, errors, 0, 100), _str(lv, "line", w, errors)))
+    if levels and levels[0].at != 0:
+        errors.append(f'{where}: the first level must start "at: 0".')
+    if [lv.at for lv in levels] != sorted(lv.at for lv in levels):
+        errors.append(f"{where}: levels must be in increasing order of `at`.")
+    if len({lv.key for lv in levels}) != len(levels):
+        errors.append(f"{where}: two levels have the same key.")
+    return levels
+
+
+def _ultimate(raw: Any, where: str, errors: list[str]) -> Ultimate | None:
+    """The `ultimate:` block (docs/ULTIMATE.md section 4), or None when absent."""
+    if raw is None:
+        return None
+    w = f"{where} ultimate"
+    if not isinstance(raw, dict):
+        errors.append(f"{w}: must be a mapping with name, tagline, reveal, levels.")
+        return None
+    extra = set(raw) - {"name", "tagline", "reveal", "levels"}
+    if extra:
+        errors.append(f"{w}: unknown key(s) {', '.join(sorted(map(str, extra)))}; only name, tagline, reveal, levels.")
+    return Ultimate(
+        name=_str(raw, "name", w, errors),
+        tagline=_str(raw, "tagline", w, errors),
+        reveal=_str(raw, "reveal", w, errors).strip(),
+        levels=_levels(raw.get("levels"), f"{w} levels", errors),
+    )
+
+
+# ---------------------------------------------------------------------------- dsa
+
+
+def load_dsa(path: Path) -> tuple[list[DsaProblem], list[str]]:
+    """content/dsa/neetcode150.yml -> (problems in roadmap order, errors).
+    A broken list is reported, never fatal: DSA Daily is simply empty."""
+    where = "dsa/neetcode150.yml"
+    try:
+        data = load_yaml(path, where)
+    except (OSError, UnicodeDecodeError, ContentError) as exc:
+        return [], [str(exc)]
+    raw = data.get("problems") if isinstance(data, dict) else None
+    if not isinstance(raw, list) or not raw:
+        return [], [f'{where}: must have a non-empty "problems" list.']
+    errors: list[str] = []
+    problems: list[DsaProblem] = []
+    for i, p in enumerate(raw):
+        w = f"{where} problems[{i}]"
+        if not isinstance(p, dict):
+            errors.append(f"{w}: must be a mapping with slug, title, difficulty, category, order.")
+            continue
+        extra = set(p) - {"slug", "title", "difficulty", "category", "order"}
+        if extra:
+            errors.append(f"{w}: unknown key(s) {', '.join(sorted(map(str, extra)))} (titles and metadata only).")
+        slug = str(p.get("slug") or "")
+        if not DSA_SLUG_RE.match(slug):
+            errors.append(f'{w}: slug must be the LeetCode slug, lowercase words with dashes (got {p.get("slug")!r}).')
+        title = _str(p, "title", w, errors)
+        difficulty = p.get("difficulty")
+        if difficulty not in DSA_DIFFICULTIES:
+            errors.append(f'{w}: difficulty must be Easy or Medium (got {difficulty!r}; Hard problems are left out).')
+        category = p.get("category")
+        if category not in DSA_CATEGORIES:
+            errors.append(f'{w}: category {category!r} is not a NeetCode roadmap category ({", ".join(DSA_CATEGORIES)}).')
+        order = _int(p, "order", w, errors, 1, 10_000)
+        problems.append(DsaProblem(slug, title, str(difficulty), str(category), order))
+    for label, values in (("slug", [p.slug for p in problems]), ("title", [p.title for p in problems]), ("order", [p.order for p in problems])):
+        dupes = sorted({str(v) for v in values if values.count(v) > 1})
+        if dupes:
+            errors.append(f"{where}: these {label}s appear more than once: {', '.join(dupes)}.")
+    if [p.order for p in problems] != sorted(p.order for p in problems):
+        errors.append(f"{where}: problems must be listed in increasing roadmap order.")
+    if errors:
+        return [], errors
+    return problems, []
 
 
 # ---------------------------------------------------------------------------- projects
@@ -577,6 +744,22 @@ def load_project(pdir: Path, journey: Journey) -> tuple[Project | None, list[str
             errors.append(f'{w}: skill "{s}" is not in journey.yml ({", ".join(sorted(skill_keys))}).')
     if slug not in journey.project_order:
         errors.append(f'{w}: "{slug}" is not listed under any tier in journey.yml.')
+    dependencies = data.get("dependencies", [])
+    if dependencies is None:
+        dependencies = []
+    if not isinstance(dependencies, list) or not all(isinstance(d, str) for d in dependencies):
+        errors.append(f'{w}: "dependencies" must be a list of PyPI requirements like ["redis>=5.2,<7"].')
+        dependencies = []
+    dependencies = [d.strip() for d in dependencies]
+    for d in dependencies:
+        if not REQUIREMENT_RE.match(d):
+            errors.append(
+                f'{w}: dependency {d!r} is not a plain PyPI requirement. Use a name with optional [extras] and versions, '
+                'for example "redis>=5.2,<7" (no URLs, paths, markers or options).'
+            )
+    dep_names = [re.split(r"[\[<>=!~\s]", d, maxsplit=1)[0].lower().replace("_", "-").replace(".", "-") for d in dependencies]
+    if len(set(dep_names)) != len(dep_names):
+        errors.append(f"{w}: a package appears twice in dependencies.")
 
     raw_stages = data.get("stages")
     stages: list[Stage] = []
@@ -635,6 +818,7 @@ def load_project(pdir: Path, journey: Journey) -> tuple[Project | None, list[str
             stages=stages,
             intro_md=intro_md,
             dir=pdir,
+            dependencies=dependencies,
         ),
         errors,
         warnings,
@@ -665,6 +849,10 @@ def load_content(root: Path, only: list[str] | None = None) -> Content:
             content.projects[slug] = project
         else:
             content.errors[slug] = errs
+    dsa_path = root / DSA_FILE
+    if dsa_path.is_file():
+        content.dsa_found = True
+        content.dsa, content.dsa_errors = load_dsa(dsa_path)
     if projects_dir.is_dir() and only is None:
         for p in sorted(projects_dir.iterdir()):
             if p.is_dir() and p.name not in journey.project_order and p.name not in IGNORED_NAMES:

@@ -1,4 +1,6 @@
-import type { Theme } from "./api.ts";
+import type { Mode, Theme } from "./api.ts";
+
+const ultimateOn = () => document.documentElement.dataset.mode === "ultimate";
 
 export function applyTheme(theme: Theme) {
   try {
@@ -6,10 +8,23 @@ export function applyTheme(theme: Theme) {
   } catch {
     /* storage unavailable */
   }
-  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  // Midnight Bloom is always night, whatever the light/dark setting says.
+  const dark = ultimateOn() || theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1d1419" : "#fff7fa");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", ultimateOn() ? "#07050b" : dark ? "#1d1419" : "#fff7fa");
   window.dispatchEvent(new Event("bloom-theme"));
+}
+
+/** Switches the whole app between the pink look and Midnight Bloom (docs/ULTIMATE.md). */
+export function applyMode(mode: Mode, theme: Theme) {
+  try {
+    localStorage.setItem("bloom-mode", mode);
+  } catch {
+    /* storage unavailable */
+  }
+  if (mode === "ultimate") document.documentElement.dataset.mode = "ultimate";
+  else delete document.documentElement.dataset.mode;
+  applyTheme(theme);
 }
 
 export function isDark() {

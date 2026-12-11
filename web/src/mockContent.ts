@@ -12,6 +12,9 @@ export interface MockProject {
   outcomes: string[];
   skills: string[];
   stages: { slug: string; name: string; graded: boolean; build_minutes: number }[];
+  /** Midnight Bloom projects only. */
+  dependencies?: string[];
+  intro?: string;
 }
 
 const s = (slug: string, name: string, graded = true, build_minutes = 20) => ({ slug, name, graded, build_minutes });
@@ -101,10 +104,134 @@ export const PROJECTS: MockProject[] = [
     skills: ["api", "testing", "quality"],
     stages: [s("01-sign-up", "Sign up, log in, log out"), s("02-mine-not-yours", "Mine, not yours"), s("03-drf", "Django REST Framework")],
   },
+  {
+    slug: "bloom-salon",
+    name: "Bloom Salon",
+    icon: "calendar-heart",
+    color: "#e84a8a",
+    tagline: "A salon booking system that never double-books.",
+    app: "salon",
+    url_prefix: "/api/salon/",
+    tier: "tier-3",
+    outcomes: ["Design a booking system end to end", "Make writes safe with transactions and idempotency keys", "Model payments as a state machine"],
+    skills: ["design", "data", "testing"],
+    stages: [
+      s("01-services-and-stylists", "Services and stylists"),
+      s("02-slots", "Open slots"),
+      s("03-book-it", "Book it, once", true, 30),
+      s("04-no-double-booking", "No double booking", true, 35),
+      s("05-idempotency", "Retries without repeats", true, 30),
+      s("06-payments", "Payments as a state machine", true, 35),
+      s("07-tests", "Tests that guard the money"),
+      s("08-ship-it", "Ship it"),
+    ],
+  },
 ];
 
-/** Stages in later projects the UI never sees; they only make the meter maths realistic. */
-export const HIDDEN_STAGE_COUNT = 3 + 6 + 8;
+/** Stages in later projects the UI never sees (the rest of Moodboard, Plant Pal); they only make the meter maths realistic. */
+export const HIDDEN_STAGE_COUNT = 3 + 6;
+
+// ------------------------------------------------------------------ Midnight Bloom (dev fixtures)
+
+const ultIntro = (story: string, build: string, stack: string) => `## The story
+
+${story}
+
+## What you will build
+
+${build}
+
+## The stack
+
+${stack}
+
+Every piece has a local twin that runs with no setup, and Bloom's checks use the local one. "Run it for real" at the end of each brief swaps in the real server with one setting.
+`;
+
+export const ULT_PROJECTS: MockProject[] = [
+  {
+    slug: "petal-pay",
+    name: "Petal Pay",
+    icon: "wallet",
+    color: "#ff3d9a",
+    tagline: "A wallet and payments ledger that never loses a paisa.",
+    app: "pay",
+    url_prefix: "/api/pay/",
+    tier: "ultimate",
+    outcomes: ["Build a double-entry ledger that always balances", "Make transfers idempotent with a Redis cache", "Publish events to Kafka through a transactional outbox", "Sign webhooks and reconcile every night"],
+    skills: ["infra", "design", "data"],
+    dependencies: ["redis>=5.2,<7", "fakeredis>=2.26,<3", "kafka-python>=2.0,<3"],
+    intro: ultIntro(
+      "Every fintech interview eventually asks: *what happens if the request is sent twice?* Petal Pay is your answer, in code.",
+      "A wallet API at `/api/pay/`: accounts, a double-entry ledger, transfers with idempotency keys, Redis rate limiting, a Kafka event stream fed by a transactional outbox, fraud rules, signed webhooks and a reconciliation job.",
+      "Redis (rate limits and the idempotency cache), Kafka (the event stream), Django transactions (the outbox).",
+    ),
+    stages: [s("01-ledger", "A ledger that always balances", true, 40), s("02-idempotent-transfers", "Transfers, exactly once", true, 45), s("03-rate-limits", "Rate limits with Redis", true, 35), s("04-outbox-kafka", "The outbox and Kafka", true, 50), s("05-fraud-rules", "Fraud rules", true, 35), s("06-webhooks-recon", "Signed webhooks and reconciliation", true, 45)],
+  },
+  {
+    slug: "muse-ai",
+    name: "Muse",
+    icon: "bot",
+    color: "#a77bff",
+    tagline: "Your own AI agent harness, built on LangChain.",
+    app: "muse",
+    url_prefix: "/api/muse/",
+    tier: "ultimate",
+    outcomes: ["Put any chat model behind one interface", "Write an agent loop with tool calling", "Answer from your own documents with RAG", "Measure quality with evals, tracing and cost tracking"],
+    skills: ["ai", "design", "testing"],
+    dependencies: ["langchain-core>=0.3,<0.4", "langchain-openai>=0.3,<0.4", "langchain-ollama>=0.3,<0.4"],
+    intro: ultIntro(
+      "Every product team is adding AI, and few engineers can explain what happens between the prompt and the answer. You will.",
+      "An agent harness at `/api/muse/`: chat models behind one interface (OpenAI or a local OpenChat through Ollama), prompt templates, tool calling with your own agent loop, RAG with embeddings and a vector store, guardrails, evals and tracing.",
+      "LangChain chat models, embeddings and a vector store; your own agent loop; evals.",
+    ),
+    stages: [s("01-one-interface", "Any model, one interface", true, 40), s("02-prompt-templates", "Prompt templates", true, 30), s("03-agent-loop", "Tools and the agent loop", true, 50), s("04-rag", "RAG over your notes", true, 45), s("05-guardrails-evals", "Guardrails and evals", true, 40)],
+  },
+  {
+    slug: "spotlight",
+    name: "Spotlight",
+    icon: "radio-tower",
+    color: "#f2c66d",
+    tagline: "Real-time creator analytics, live as it happens.",
+    app: "spotlight",
+    url_prefix: "/api/spotlight/",
+    tier: "ultimate",
+    outcomes: ["Rank trending creators with a Redis sorted set", "Move slow work to Celery workers", "Push live updates over WebSockets with Django Channels", "Ship it with Docker, docker-compose and GitHub Actions CI"],
+    skills: ["infra", "tools", "design"],
+    dependencies: ["redis>=5.2,<7", "fakeredis>=2.26,<3", "celery>=5.4,<6", "channels>=4.2,<5", "structlog>=24,<26"],
+    intro: ultIntro(
+      "Live dashboards are where caching, queues and WebSockets meet. Interviewers love to ask how you would build one.",
+      "A creator analytics platform at `/api/spotlight/`: a trending leaderboard, cached stats, background workers, live updates over WebSockets, a Docker setup, a CI pipeline, structured logging and a metrics endpoint.",
+      "Redis, Celery, Django Channels and WebSockets, Docker and docker-compose, GitHub Actions CI.",
+    ),
+    stages: [s("01-trending", "Trending with sorted sets", true, 40), s("02-cache", "Cache the hot stats", true, 30), s("03-workers", "Celery workers", true, 40), s("04-live", "Live over WebSockets", true, 50), s("05-docker-ci", "Docker and CI", false, 40), s("06-observability", "Logs and metrics", true, 30)],
+  },
+];
+
+export const ULT_TIER = {
+  key: "ultimate",
+  order: 4,
+  ultimate: true,
+  name: "Standout Engineer",
+  package: "15+ LPA",
+  headline: "Your resume now has projects that make interviewers lean in.",
+  unlocked_message:
+    "A fintech ledger on Kafka and Redis, an AI agent harness with LangChain, and a real-time platform with Celery, WebSockets, Docker and CI. Most candidates list frameworks. You can open the file where you used each one and explain why. Put these at the top of your resume and aim high: 15+ LPA roles are now a fair target.",
+  next_teaser: "",
+};
+
+export const ULTIMATE = {
+  name: "Midnight Bloom",
+  tagline: "The secret level. Three projects that make your resume impossible to ignore.",
+  reveal:
+    "You finished Bloom. Every page, every API, a booking system that never double-books. But there was always one more level, hidden for the engineers who made it this far. Welcome to Midnight Bloom: Kafka, Redis, AI agents, real-time systems. The projects interviewers ask about first.",
+  levels: [
+    { key: "moonflower", title: "Moonflower", at: 0, line: "You opened the secret level. Few people ever see it." },
+    { key: "starlight", title: "Starlight", at: 35, line: "Streams, caches and agents: you speak the language of senior engineers." },
+    { key: "supernova", title: "Supernova", at: 70, line: "Your resume now has projects most candidates only read about." },
+    { key: "midnight-bloom", title: "Midnight Bloom", at: 100, line: "Every standout project shipped. Go get the offer you deserve." },
+  ],
+};
 
 export const TIERS = [
   {
@@ -190,12 +317,30 @@ export const BADGES = [
   ["project-glow-closet", "Glow Closet bloomed", "You finished Glow Closet."],
   ["project-boba-bar", "Boba Bar bloomed", "You finished Boba Bar."],
   ["project-moodboard", "Moodboard bloomed", "You finished Moodboard."],
+  ["project-bloom-salon", "Bloom Salon bloomed", "You finished Bloom Salon."],
   ["tier-1", "Entry-level Software Engineer", "You now have the skills of an entry-level software engineer."],
   ["tier-2", "Product-ready", "Ready for 8 LPA roles."],
   ["tier-3", "Interview-ready", "Ready for 12 LPA roles."],
+  ["dsa-first", "First pattern", "Your first DSA Daily problem solved."],
+  ["dsa-streak-7", "Seven-day solver", "A DSA problem every day for a week."],
+  ["dsa-25", "Twenty-five patterns", "25 NeetCode problems solved."],
+  ["dsa-50", "Fifty patterns", "50 NeetCode problems solved."],
+  ["dsa-all", "The whole list", "Every Easy and Medium problem solved."],
+  ["midnight", "Midnight", "You unlocked Midnight Bloom."],
+  ["project-petal-pay", "Petal Pay shipped", "You shipped Petal Pay."],
+  ["project-muse-ai", "Muse shipped", "You shipped Muse."],
+  ["project-spotlight", "Spotlight shipped", "You shipped Spotlight."],
+  ["standout", "Standout", "All three standout projects shipped."],
 ] as const;
 
+export const ULT_BADGES = ["midnight", "project-petal-pay", "project-muse-ai", "project-spotlight", "standout"];
+
 export function introMd(p: MockProject) {
+  if (p.intro) return `${p.intro}
+## What you will be able to do
+
+${p.outcomes.map((o) => `- ${o}`).join("\n")}
+`;
   return `## The story
 
 Your wardrobe is full, and still you stand in front of it every morning thinking *I have nothing to wear*. ${p.name} fixes that: every piece you own, sorted, searchable, and grouped into outfits you love. You are building the app you wish you had.

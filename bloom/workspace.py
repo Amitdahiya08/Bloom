@@ -4,10 +4,12 @@ for her, run her site, open the folder. Bloom writes into the studio ONLY here
 from __future__ import annotations
 
 import collections
+import re
 import shutil
 import subprocess
 import threading
 import time
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -17,6 +19,9 @@ from .config import SITE_HOST, SITE_PORT
 
 COPY_IGNORE = {"__pycache__", ".venv", ".DS_Store", "db.sqlite3", ".pytest_cache"}
 SITE_LINES = 300
+DEPS_TIMEOUT = 600.0  # uv add for a project's packages: downloads can be slow
+NETWORK_WORDS = ("dns error", "failed to fetch", "failed to download", "connection", "network", "timed out",
+                 "could not resolve", "unreachable", "offline", "tls", "certificate", "error sending request")
 
 
 class WorkspaceError(Exception):
@@ -50,6 +55,27 @@ def copy_tree(src: Path, dst: Path, overwrite: bool = False) -> tuple[list[str],
         else:
             skipped.append(rel.as_posix())
     return copied, skipped
+
+
+def _norm_req(req: str) -> str:
+    return re.sub(r"\s+", "", req).lower().replace("_", "-")
+
+
+def shown_add_command(deps: list[str]) -> str:
+    """The command as she would type it in her studio folder (quoted so < and > are
+    safe in PowerShell, cmd and bash alike)."""
+    return "uv add " + " ".join(f'"{d}"' for d in deps)
+
+
+def missing_dependencies(ws: Path, deps: list[str]) -> list[str]:
+    """Requirements not yet listed in her studio's pyproject.toml (all of them if it
+    cannot be read). Lets a second Start skip the install."""
+    try:
+        data = tomllib.loads((ws / "pyproject.toml").read_text(encoding="utf-8"))
+        have = {_norm_req(d) for d in data.get("project", {}).get("dependencies", []) if isinstance(d, str)}
+    except (OSError, ValueError):
+        return list(deps)
+    return [d for d in deps if _norm_req(d) not in have]
 
 
 def workspace_status(path: Path) -> dict:
@@ -215,6 +241,55 @@ class Workspace:
         if not scaffold_dir.is_dir():
             return [], []
         return copy_tree(scaffold_dir, ws, overwrite=False)
+
+    # ---- project dependencies (docs/ULTIMATE.md section 2) ---------------------------
+
+    def add_dependencies(self, ws: Path, deps: list[str], timeout: float = DEPS_TIMEOUT) -> dict:
+        """`uv add <deps>` in her studio. Returns {ok, command, log, skipped}; raises
+        WorkspaceError (with the log) when it fails. Already-listed packages are
+        skipped, so pressing Start again is cheap and safe."""
+        command = shown_add_command(deps)
+        if not deps:
+            return {"ok": True, "command": "", "log": "", "skipped": True}
+        if not looks_like_studio(ws):
+            raise WorkspaceError("Your studio folder is missing.", "Create your studio first (Home or Settings).")
+        todo = missing_dependencies(ws, deps)
+        if not todo:
+            return {"ok": True, "command": command, "log": "These packages are already in your studio: " + ", ".join(deps), "skipped": True}
+        uv = self._uv()
+        if not self.busy.acquire(blocking=False):
+            raise WorkspaceError("Bloom is already busy in your studio.", "Wait a moment and try again.")
+        lines = [f"$ {command}"]
+        try:
+            code = self._stream([uv, "add", "--project", str(ws), *deps], ws, timeout, lines.append)
+        except OSError as exc:
+            raise WorkspaceError(f"Bloom could not run uv in {ws}: {exc}", "Restart Bloom and try again.", "\n".join(lines), status=500) from exc
+        finally:
+            self.busy.release()
+        log = "\n".join(lines)
+        if code == -1:
+            raise WorkspaceError(
+                "Installing this project's packages took too long and was stopped.",
+                f"Check your internet connection, then press Start again (or run {command} in your studio folder).",
+                log + "\n(Stopped after {:.0f} minutes.)".format(timeout / 60),
+                status=504,
+            )
+        if code != 0:
+            low = log.lower()
+            if any(w in low for w in NETWORK_WORDS):
+                error = "Bloom could not download this project's packages. It looks like there is no internet connection."
+                fix = f"Connect to the internet, then press Start again (or run {command} in your studio folder)."
+            elif "not found in the package registry" in low:
+                error = "A package this project needs was not found on PyPI."
+                fix = "This is a problem in Bloom's project content, not your code. Tell whoever maintains Bloom; the log below names the package."
+            elif "no solution found" in low or "unsatisfiable" in low:
+                error = "This project's packages do not fit together with your studio's packages."
+                fix = "Read the log below. If you added packages yourself, remove them from pyproject.toml and press Start again."
+            else:
+                error = "Installing this project's packages did not finish."
+                fix = f"Read the log below, then press Start again (or run {command} in your studio folder)."
+            raise WorkspaceError(error, fix, log, status=502)
+        return {"ok": True, "command": command, "log": log, "skipped": False}
 
     # ---- commands ---------------------------------------------------------------------
 

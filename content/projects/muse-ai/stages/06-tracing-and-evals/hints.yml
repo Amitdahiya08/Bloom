@@ -1,0 +1,38 @@
+nudge: Which LangChain mechanism tells you about every model call and tool call, and how do you hand it to them?
+approach: >-
+  TraceHandler subclasses BaseCallbackHandler: on_chat_model_start stores estimated prompt tokens by run_id;
+  on_llm_end reads response.generations[0][0].message, prefers usage_metadata over estimates, appends an
+  llm step and adds to the totals; on_tool_end appends a tool step from the ToolMessage. Services take
+  callbacks and pass config={"callbacks": ...} to every invoke. traced() creates the handler and an unsaved
+  Trace with redacted input, starts a perf_counter, yields, sets status on exceptions, and in finally fills
+  latency, steps, tokens and output, saves, and sets handler.trace. evals.py: score_case checks blocked,
+  cites and contains; run_evals maps each case to (name, failures).
+almost: |
+  def on_llm_end(self, response, *, run_id, **kwargs) -> None:
+      message = response.generations[0][0].message
+      usage = message.___ or {}
+      tokens_in = usage.get("input_tokens", self._prompt_tokens.get(run_id, 0))
+      tokens_out = usage.get("output_tokens", ___(message.text))
+      self.input_tokens += tokens_in
+      self.output_tokens += tokens_out
+      self.steps.append({"type": "llm", "input_tokens": tokens_in, "output_tokens": tokens_out})
+
+
+  @contextmanager
+  def traced(kind: str, text: str, *, model):
+      run = TraceHandler()
+      trace = Trace(kind=kind, input=___(text), model_name=getattr(model, "model", None) or type(model).__name__)
+      started = time.perf_counter()
+      try:
+          yield run
+      except GuardrailBlocked:
+          trace.status = Trace.Status.___
+          raise
+      except Exception:
+          trace.status = Trace.Status.ERROR
+          raise
+      ___:
+          trace.latency_ms = int((time.perf_counter() - started) * 1000)
+          ...
+          trace.save()
+          run.trace = trace

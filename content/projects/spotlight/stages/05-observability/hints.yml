@@ -1,0 +1,26 @@
+nudge: The formatter runs deep inside logging and never sees the request. Where can the middleware put the ID so the formatter can read it?
+approach: >-
+  A module-level ContextVar holds the ID. RequestIdMiddleware keeps a safe incoming X-Request-ID or makes
+  uuid4().hex, sets the ContextVar, calls get_response in try, resets it in finally, and sets the response
+  header. JsonFormatter.format builds timestamp, level, logger, message and current_request_id(), adds every
+  record attribute that a plain LogRecord does not have, and returns json.dumps. metrics.incr does HINCRBY on
+  spotlight:metrics; metrics_view returns {"counters": snapshot()}.
+almost: |
+  class RequestIdMiddleware:
+      def __init__(self, get_response):
+          self.get_response = get_response
+
+      def __call__(self, request):
+          incoming = request.headers.get("X-Request-ID", "")
+          request_id = incoming if SAFE_ID.fullmatch(incoming) else uuid.uuid4().___
+          token = _request_id.set(request_id)
+          try:
+              response = self.get_response(request)
+          finally:
+              _request_id.___(token)
+          response["___"] = request_id
+          return response
+
+
+  def incr(name: str, amount: int = 1) -> None:
+      get_redis().___("spotlight:metrics", name, amount)

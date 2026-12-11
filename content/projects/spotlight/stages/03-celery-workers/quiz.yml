@@ -1,0 +1,33 @@
+questions:
+- q: With CELERY_TASK_ACKS_LATE = True, a worker crashes halfway through fan_out_new_post. What happens?
+  options:
+  - The task is lost forever
+  - Celery undoes the half-done database writes
+  - The view that queued it raises an error
+  - The message was not acknowledged, so it is delivered again and the task runs a second time
+  answer: 3
+  why: Late acknowledgement means at-least-once delivery. That is why the task must be idempotent, so the second run does no harm.
+- q: What makes Spotlight's fan-out safe to run twice?
+  options:
+  - Celery never runs a task twice
+  - A unique constraint on (recipient, post) plus bulk_create(ignore_conflicts=True), so existing notifications are skipped
+  - The task sleeps between runs
+  - The view checks that the task has not run before
+  answer: 1
+  why: The database refuses duplicates and ignore_conflicts skips them quietly, so the effect is the same however many times the task runs.
+- q: Why queue the fan-out with transaction.on_commit instead of calling delay() right after create()?
+  options:
+  - A worker could pick the task up before the post is committed and fail to find it
+  - delay() cannot be called inside a view
+  - on_commit makes the task run faster
+  - Celery requires on_commit for every task
+  answer: 0
+  why: Inside a transaction the post is invisible to other connections until commit. on_commit queues the task only once the data is really saved.
+- q: A creator with ten million followers posts. What is the problem with pure fan-out on write?
+  options:
+  - Nothing, it is always the best choice
+  - Followers cannot read their notifications
+  - One post creates ten million notification rows, a huge burst of writes and queue work
+  - Redis cannot store that many keys
+  answer: 2
+  why: Fan-out on write makes reads cheap but multiplies writes by the follower count, so huge accounts are usually served with fan-out on read instead (a hybrid).

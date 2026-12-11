@@ -10,7 +10,9 @@
       // Apply the theme before first paint to avoid a flash.
       try {
         var t = localStorage.getItem("bloom-theme") || "system";
-        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        var night = localStorage.getItem("bloom-mode") === "ultimate";
+        if (night) document.documentElement.setAttribute("data-mode", "ultimate");
+        var dark = night || t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
       } catch (e) {}
     </script>

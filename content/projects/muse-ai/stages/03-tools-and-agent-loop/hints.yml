@@ -1,0 +1,23 @@
+nudge: After the model replies, how can your loop tell "I want a tool" apart from "here is my answer"?
+approach: >-
+  Build a registry dict {tool.name: tool}. Bind the tools to the model once. Loop max_steps times: invoke
+  with the messages, append the AIMessage, and if it has no tool_calls return its text as the final answer.
+  Otherwise, for each call, look the tool up; missing tool or exception becomes
+  ToolMessage("Error: ...", tool_call_id=call["id"], status="error"), success is tool.invoke(call). Append
+  each ToolMessage and record a step dict. If the loop ends, return a give-up reply with stopped="max_steps".
+almost: |
+  def run_agent(messages, *, model, tools, max_steps=5) -> AgentResult:
+      registry = {tool.name: tool for tool in tools}
+      bound = model.___(tools)
+      messages = list(messages)
+      steps = []
+      for _ in range(___):
+          ai = bound.invoke(messages)
+          messages.append(ai)
+          if not ai.___:
+              return AgentResult(reply=str(ai.text), stopped="final_answer", steps=steps)
+          for call in ai.tool_calls:
+              result = run_tool_call(call, registry)
+              messages.append(___)
+              steps.append({"tool": call["name"], "args": call["args"], "output": str(result.content)})
+      return AgentResult(reply=GAVE_UP, stopped="___", steps=steps)
